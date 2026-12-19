@@ -74,17 +74,23 @@ export const getLang = () => lang
 export const dateLocale = () => DATE_LOCALES[lang] || 'en-GB'
 export const getVersion = () => version
 
+const interpolate = (text, args) => {
+  for (let i = 0; i < args.length; i++) text = text.replaceAll('{' + i + '}', args[i]?.text ?? args[i])
+  return text
+}
+
 // Translate a source string; {0},{1}… are replaced with args (also on the English fallback).
+// A formatted count can carry `{ count, text }` for plural selection and display.
 export function t(s, ...args) {
   let v = dict[s] || s
   // A plural key (an object of forms, read by tn()) reached through plain t() — a call site
   // that was not moved to tn(). Pick a form rather than crash on replaceAll.
   if (v && typeof v === 'object') {
     const forms = v
-    v = (typeof args[0] === 'number' && forms[pluralCategory(args[0])]) || forms.other || forms.many || forms.one || s
+    const count = args[0]?.count ?? args[0]
+    v = (typeof count === 'number' && forms[pluralCategory(count)]) || forms.other || forms.many || forms.one || s
   }
-  for (let i = 0; i < args.length; i++) v = v.replaceAll('{' + i + '}', args[i])
-  return v
+  return interpolate(v, args)
 }
 
 /* ------------------------------------------------------------------ plurals --
@@ -112,19 +118,16 @@ const pluralCategory = n => {
  * A translated count. `one` and `other` are the English source strings, as written at
  * the call site today; `n` picks the form. A pack entry that is an object supplies the
  * forms of the target language, falling back through `other` to the English pair.
+ * Pass `{ count, text }` to display a formatted number while pluralizing by its raw count.
  */
 export function tn(one, other, n, ...rest) {
+  const count = n?.count ?? n
   const forms = dict[other]
   if (forms && typeof forms === 'object') {
-    const form = forms[pluralCategory(n)] || forms.other || forms.many || forms.one
-    if (form) {
-      let v = form
-      const args = [n, ...rest]
-      for (let i = 0; i < args.length; i++) v = v.replaceAll('{' + i + '}', args[i])
-      return v
-    }
+    const form = forms[pluralCategory(count)] || forms.other || forms.many || forms.one
+    if (form) return interpolate(form, [n, ...rest])
   }
-  return t(n === 1 ? one : other, n, ...rest)
+  return t(count === 1 ? one : other, n, ...rest)
 }
 
 // The English steps and descriptions of 5,000+ exercises are too big to sit in the bundle every

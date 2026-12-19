@@ -29,6 +29,7 @@ const strings = [
   'No leg work today.',
   'No core work today.',
   'No strength work logged today.',
+  'Muscles',
   'Muscles worked',
   'In the last {0} days',
   'Across your history',

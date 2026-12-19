@@ -964,7 +964,8 @@ export function detailTags(ex, load = musclesOf(ex)) {
     const fallback = ex.bp === 'cardio' ? MUSCLE_NAME['cardiovascular system'] : ex.bp
     if (fallback) add(t(fallback), { acc: true })
   }
-  add(t(ex.eq), { icon: 'kettlebell' })
+  const equipment = t(ex.eq) || ''
+  add(equipment.charAt(0).toLocaleUpperCase(getLang()) + equipment.slice(1), { icon: 'kettlebell' })
   let helpers = 0
   for (const muscle of worked.filter(m => load[m] !== primaryWeight)) {
     if (helpers >= 3) break

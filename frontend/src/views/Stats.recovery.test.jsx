@@ -185,7 +185,7 @@ async function unmountStats() {
 function muscleCard() {
   return [...container.querySelectorAll('.card')].find(card =>
     [...card.querySelectorAll('.seg button')].some(button =>
-      ['Muscles worked', 'Fatigue', 'Strength'].includes(button.textContent.trim())))
+      ['Muscles', 'Fatigue', 'Strength'].includes(button.textContent.trim())))
 }
 
 function buttonWithText(scope, text) {
@@ -228,7 +228,7 @@ afterEach(async () => {
 describe('Stats muscle recovery view runtime', () => {
   it('dispatches real clicks through Balance, Fatigue, and Strength and preserves selection', async () => {
     await mountStats()
-    expectPressed(viewButton('Muscles worked'))
+    expectPressed(viewButton('Muscles'))
     expectPressed(balanceRangeButton('30 days'))
 
     await click(buttonWithText(muscleCard(), 'by sets worked'))
@@ -247,7 +247,7 @@ describe('Stats muscle recovery view runtime', () => {
     expect(lastMap().selected).toBe('chest')
     expect(container.textContent).toContain('Strength shows retained muscle strength. Train again to reset it.')
 
-    await click(viewButton('Muscles worked'))
+    await click(viewButton('Muscles'))
     expectPressed(balanceRangeButton('30 days'))
     expect(buttonWithText(muscleCard(), 'Hard')).toBeTruthy()
     expect(lastMap().load.chest).toBe(7)
@@ -273,7 +273,7 @@ describe('Stats muscle recovery view runtime', () => {
 
     await click(viewButton('Strength'))
     expect(lastMap().load.quadriceps).toBeLessThan(1)
-    await click(viewButton('Muscles worked'))
+    await click(viewButton('Muscles'))
     expect(lastMap().load.chest).toBe(6)
   })
 

@@ -1666,7 +1666,7 @@ body.no-tabbar #timer.working{box-shadow:inset 0 var(--hair) 0 var(--acc),0 -10p
 .hm-c.future{opacity:.3}
 .hm-c.noted{box-shadow:inset 0 0 0 1.5px var(--indigo)}
 .hm-legend{
-  display:flex;align-items:center;gap:4px;justify-content:flex-end;margin-top:9px;
+  display:flex;align-items:center;gap:4px;justify-content:center;margin-top:9px;
   font-size:11px;color:var(--label-3);
 }
 .hm-legend .hm-c{width:10px;height:10px}

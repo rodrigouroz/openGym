@@ -118,20 +118,30 @@ describe('Library exercise-name casing per language', () => {
 describe('Library header count', () => {
   const sub = host => host.querySelector('.hdr .sub').textContent
   const own = n => Array.from({ length: n }, (_, i) => ({ id: 'c' + i, n: 'my move ' + i, bp: 'chest', eq: '', custom: true }))
+  const catalogueCount = EXDB.length.toLocaleString('en-GB')
   afterEach(() => _setLangState('en', {}, null, null))
 
   it('shows only the catalogue while you have no exercises of your own', () => {
-    expect(sub(render())).toBe(`${EXDB.length} exercises with animations`)
+    expect(sub(render())).toBe(`${catalogueCount} exercises with animations`)
   })
 
   it('adds "+ 1 of your own" for a single custom exercise', () => {
     mocks.S.customEx = own(1)
-    expect(sub(render())).toBe(`${EXDB.length} animated exercises + 1 of your own`)
+    expect(sub(render())).toBe(`${catalogueCount} animated exercises + 1 of your own`)
   })
 
   it('adds the count for several custom exercises', () => {
     mocks.S.customEx = own(5)
-    expect(sub(render())).toBe(`${EXDB.length} animated exercises + 5 of your own`)
+    expect(sub(render())).toBe(`${catalogueCount} animated exercises + 5 of your own`)
+  })
+
+  it('groups the catalogue and custom counts in Spanish', async () => {
+    const { default: es } = await import('../locales/es.js')
+    _setLangState('es', es, null, null)
+    const count = EXDB.length.toLocaleString('es-ES', { useGrouping: 'always' })
+    expect(sub(render())).toBe(`${count} ejercicios con animaciones`)
+    mocks.S.customEx = own(1234)
+    expect(sub(render())).toBe(`${count} ejercicios animados + 1.234 tuyos`)
   })
 
   it('uses the language\'s own plural forms (Russian: 1 своё, 2 своих, 5 своих)', async () => {
@@ -144,9 +154,9 @@ describe('Library header count', () => {
     act(() => { mounted.splice(0).forEach(root => root.unmount()) })
     mocks.S.customEx = own(5)
     const five = sub(render())
-    expect(one).toContain(String(EXDB.length))
-    expect(five).toBe(forms.many.replace('{0}', '5').replace('{1}', String(EXDB.length)))
-    expect(one).not.toBe(five.replace('5', '1'))
+    const count = EXDB.length.toLocaleString('ru-RU')
+    expect(one).toBe(forms.one.replace('{0}', '1').replace('{1}', count))
+    expect(five).toBe(forms.many.replace('{0}', '5').replace('{1}', count))
   })
 
   it('keeps the subtitle on one line on wider screens, clipping with an ellipsis', () => {

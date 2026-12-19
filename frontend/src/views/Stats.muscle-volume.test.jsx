@@ -138,7 +138,7 @@ describe('Stats muscle volume', () => {
     click(card, 'Strength')
     expect(card.querySelector('h2').textContent).toBe('Strength')
     expect(card.querySelector('h4').textContent).toBe('Exercises · Chest')
-    click(card, 'Muscles worked')
+    click(card, 'Muscles')
     expect(button(range(), '90 days').getAttribute('aria-pressed')).toBe('true')
   })
 })
