@@ -1956,11 +1956,14 @@ button.wl-summary{width:100%;padding:0 0 10px;text-align:start;border-radius:var
 
 /* ---------------------------------------------------- mobile (<1000px) --- */
 @media not all and (min-width:1000px){
-  html,body,#root{height:100vh;height:100dvh;overflow:hidden}
-  #root{display:flex;flex-direction:column}
+  html,body{height:100%;overflow:hidden}
+  #root{
+    position:fixed;inset:0;width:100%;height:100%;
+    display:flex;flex-direction:column;overflow:hidden;
+  }
 
   /* The tab bar already takes about 58px plus the safe area out of the scrollport. */
-  body{--app-bottom-space:32px}
+  body{min-height:0;--app-bottom-space:32px}
   body.resting{--app-bottom-space:108px}
   body.no-tabbar{--app-bottom-space:calc(24px + var(--sab))}
   body.no-tabbar.resting{--app-bottom-space:calc(96px + var(--sab))}
@@ -1969,7 +1972,7 @@ button.wl-summary{width:100%;padding:0 0 10px;text-align:start;border-radius:var
   :root[data-native-kb] body{--app-bottom-space:calc(88px + var(--native-kb))}
   #app{padding-bottom:var(--app-bottom-space)}
   #app-scroll{
-    flex:1;min-height:0;width:100%;
+    flex:1 1 auto;min-height:0;width:100%;
     overflow:hidden auto;overscroll-behavior-y:none;
     scroll-padding-bottom:var(--app-bottom-space);
   }
