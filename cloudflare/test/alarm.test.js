@@ -5,6 +5,7 @@ import { tmpdir } from 'node:os';
 import { join, resolve } from 'node:path';
 import { Miniflare, convertV4MiniflareOptions } from 'miniflare';
 import { sampleState } from '../../api/test/helpers.mjs';
+import { PRICE_VALID_UNTIL } from '../pricing.js';
 
 const origin = 'http://localhost:8787';
 test('real DO alarm runs a persisted polling job with synthetic inference; rest timers survive restart and cancel', async t => {
@@ -12,7 +13,7 @@ test('real DO alarm runs a persisted polling job with synthetic inference; rest 
   const options = { modules: await Promise.all(['test/fixture-worker.js', 'build/worker.js'].map(async name => ({ type: 'ESModule', path: resolve(name), contents: await readFile(name, 'utf8') }))), modulesRoot: resolve('.'),
     compatibilityDate: '2026-10-12', compatibilityFlags: ['nodejs_compat'],
     durableObjects: { GYM: { className: 'TestGym', useSQLite: true } }, resourcePersistencePath: persist,
-    bindings: { ORIGIN: origin, RP_ID: 'localhost', FIRST_USER_ADMIN: '1', PASSWORD_LOGIN: '1', AI_VALIDATION: '1', AI_OWNER_EMAIL: 'fixture@example.com' } };
+    bindings: { ORIGIN: origin, RP_ID: 'localhost', FIRST_USER_ADMIN: '1', PASSWORD_LOGIN: '1', AI_VALIDATION: '1', AI_OWNER_EMAIL: 'fixture@example.com', TEST_PRICE_TIME: PRICE_VALID_UNTIL - 1 } };
   let mf = new Miniflare(convertV4MiniflareOptions(options));
   t.after(async () => { await mf.dispose(); await rm(persist, { recursive: true, force: true }); });
   let cookie;
