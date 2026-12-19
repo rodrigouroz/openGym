@@ -65,6 +65,16 @@ describe('weigh-ins sheet', () => {
     expect([...mountTopSheet().querySelectorAll('[data-week]')].map(w => w.dataset.week)).toEqual(['2026-09-13', '2026-09-06', '2026-08-30'])
   })
 
+  it('shows hundredths in the weekly average chart with one-decimal lifting weights', () => {
+    install({ wdec: 1 })
+    weighInsSheet()
+    const chart = mountTopSheet().querySelector('.chart-i')
+    const labels = [...chart.querySelectorAll('text')].map(text => text.textContent)
+    expect(labels).toContain('80.50')
+    act(() => chart.dispatchEvent(new MouseEvent('mousemove', { bubbles: true, clientX: 340 })))
+    expect(chart.querySelector('.ctip').textContent).toContain('79.67 kg')
+  })
+
   // The list is months of history scrolled on a phone: a stray tap on a trash button there must
   // not take a past weigh-in with it, so the list asks first.
   it('deletes a weigh-in from the list once that is confirmed', () => {

@@ -52,7 +52,7 @@ function Composition({ S, data, period, freshness }) {
       {fatDelta !== null && <> · {t('{0} pp in this period', healthSigned(fatDelta, 1))}</>}
       {lastFat.source === 'janus' && <Stale metric={freshness.bodyFat} />}
     </div>}
-    {lastWeight && <HealthChart from={period.from} to={period.to} points={points} maxGap={40} decimals={1} label={t('Weight')} />}
+    {lastWeight && <HealthChart from={period.from} to={period.to} points={points} maxGap={40} decimals={2} label={t('Weight')} />}
     {lastFat && <HealthChart from={period.from} to={period.to} points={fatPoints} maxGap={40} compact decimals={1} color="var(--teal)" label={t('Body fat percentage')} />}
     <div className="health-legend">
       {lastWeight && <Legend>{t('Weight ({0})', S.unit)}</Legend>}

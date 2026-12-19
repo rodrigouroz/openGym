@@ -384,6 +384,7 @@ function WeighIns() {
   const points = useMemo(() => [...weeks].reverse()
     .map(w => ({ t: new Date(w.key + 'T12:00:00').getTime(), y: Math.round(w.avg * 100) / 100, d: w.key })), [weeks])
   const n = weeks.reduce((sum, w) => sum + w.n, 0)
+  const weightText = value => formatHealthWeight(value, dateLocale())
   return <>
     <div className="row between" style={{ alignItems: 'start', flexWrap: 'wrap', marginBottom: 10 }}>
       <div>
@@ -393,11 +394,10 @@ function WeighIns() {
       <Button size="sm" icon="plus" style={{ minHeight: 44 }} onClick={() => bwSheet()}>{t('Log weight')}</Button>
     </div>
     {n > 0 ? <>
-      <div className="chart"><LineChart points={points} h={140} unit={st.unit} goal={st.targetW} /></div>
+      <div className="chart"><LineChart points={points} h={140} unit={st.unit} goal={st.targetW} formatValue={weightText} /></div>
       <div className="small dim" style={{ marginTop: 6 }}>{t('Weekly average')}</div>
     </> : <div className="empty"><div className="ico"><Icon name="scale" /></div>{t('No weigh-ins yet. Log your weight to start the curve.')}</div>}
     {weeks.map(w => {
-      const weightText = value => formatHealthWeight(value, dateLocale())
       const moved = w.delta != null && weightText(Math.abs(w.delta)) !== weightText(0)
       return <div key={w.key} data-week={w.key}>
         <div className="row between" style={{ margin: '16px 2px 4px', gap: 8 }}>

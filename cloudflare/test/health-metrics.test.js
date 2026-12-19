@@ -46,8 +46,8 @@ test('health metrics only calls Janus with a fresh GET after Access and the owne
       .setExpirationTime('5m').sign(privateKey);
   };
   const upstreamRequests = [];
-  const mf = startWorker(t, {
-    bindings: { ORIGIN: origin, ACCESS_TEAM_DOMAIN: team, ACCESS_AUD: audience, AI_OWNER_EMAIL: owner },
+  const bindings = { ORIGIN: origin, ACCESS_TEAM_DOMAIN: team, ACCESS_AUD: audience };
+  const services = {
     outboundService: request => {
       assert.equal(request.url, `https://${team}/cdn-cgi/access/certs`);
       return Response.json({ keys: [jwk] });
@@ -56,7 +56,18 @@ test('health metrics only calls Janus with a fresh GET after Access and the owne
       upstreamRequests.push(request);
       return Response.json(summary, { headers: { 'Set-Cookie': 'upstream=test' } });
     }
+  };
+  await t.test('denies verified Access without a configured owner on a deployed origin', async t => {
+    const mf = startWorker(t, { ...services, bindings });
+    const response = await mf.dispatchFetch(origin + path, {
+      headers: { 'Cf-Access-Jwt-Assertion': await token(owner) }
+    });
+    assert.equal(upstreamRequests.length, 0);
+    assertNoStore(response, 403);
   });
+  upstreamRequests.length = 0;
+
+  const mf = startWorker(t, { ...services, bindings: { ...bindings, AI_OWNER_EMAIL: owner } });
   assertNoStore(await mf.dispatchFetch('https://other.example.com' + path), 403);
   assertNoStore(await mf.dispatchFetch(origin + path), 403);
   for (const email of [undefined, 'Owner@example.com']) {
@@ -84,6 +95,17 @@ test('health metrics only calls Janus with a fresh GET after Access and the owne
   for (const header of ['Cf-Access-Jwt-Assertion', 'Cookie', 'Authorization']) {
     assert.equal(upstream.headers.has(header), false, header);
   }
+
+  await t.test('requires a matching email on localhost when an owner is configured', async t => {
+    const mf = startWorker(t, { ...services, bindings: { AI_OWNER_EMAIL: owner } });
+    assertNoStore(await mf.dispatchFetch(localOrigin + path), 403);
+    for (const [email, status] of [['other@example.com', 403], [owner, 200]]) {
+      assertNoStore(await mf.dispatchFetch(localOrigin + path, {
+        headers: { 'Cf-Access-Jwt-Assertion': await token(email) }
+      }), status);
+    }
+    assert.equal(upstreamRequests.length, 2);
+  });
 });
 
 test('local health metrics accepts GET only and normalizes days as Janus does', async t => {
@@ -108,11 +130,6 @@ test('local health metrics accepts GET only and normalizes days as Janus does', 
     assertNoStore(await mf.dispatchFetch(localOrigin + path + query), 200);
     assert.equal(upstreamDays.at(-1), days, query);
   }
-});
-
-test('local health metrics requires verified Access when the owner is configured', async t => {
-  const mf = startWorker(t, { bindings: { AI_OWNER_EMAIL: 'owner@example.com' } });
-  assertNoStore(await mf.dispatchFetch(localOrigin + path), 403);
 });
 
 test('health metrics degrades gracefully when Janus is unbound', async t => {

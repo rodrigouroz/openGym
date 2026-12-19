@@ -98,6 +98,23 @@ describe('Home health cards', () => {
     expect(weighInsSheet).toHaveBeenCalledOnce()
   })
 
+  it('shows hundredths in the Janus weight trend and chart with one-decimal lifting weights', () => {
+    const data = {
+      ...healthData,
+      body: { ...healthData.body, weightTrend7dKg: 0.23 },
+      freshness: {
+        ...healthData.freshness,
+        weight: { ...healthData.freshness.weight, lastReceivedAt: '2026-12-19T11:12:00Z' },
+      },
+    }
+    useHealthMetrics.mockReturnValue({ status: 'ready', data })
+    mountWith(true, { wdec: 1 })
+
+    expect(weightCard().textContent).toContain('7-day trend: +0.23 kg')
+    const chart = weightCard().querySelector('svg[aria-label="Body weight over the last 30 days"]')
+    expect([...chart.querySelectorAll('text')].map(text => text.textContent)).toEqual(expect.arrayContaining(['72.25', '72.45']))
+  })
+
   it('shows actual reading dates, individual stale notices, and a cached timestamp', () => {
     const retry = vi.fn()
     useHealthMetrics.mockReturnValue({ status: 'unavailable', data: healthData, cachedAt, retry })

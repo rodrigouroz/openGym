@@ -135,12 +135,12 @@ export function BodyCompositionCard({ S, health, onWeighIns }) {
         {fat.source === 'manual' && <> · {t('Manual')}</>}
         {staleFat && <> · <StaleReading /></>}
       </div>}
-      {showTrend && <div className="health-composition-date">{t('7-day trend: {0}', `${healthSigned(convertJanusWeight(trendKg, S.unit), 1)} ${S.unit}`)}</div>}
+      {showTrend && <div className="health-composition-date">{t('7-day trend: {0}', `${healthSigned(convertJanusWeight(trendKg, S.unit), 2)} ${S.unit}`)}</div>}
       {!!S.targetW && weight && <div className="health-weight-goal small">
         <Icon name="target" />
         <span>{t('Goal')} {fmtNum(S.targetW)} {S.unit} · {Math.abs(S.targetW - weight.w) < 0.05 ? t('reached!') : t(S.targetW > weight.w ? '{0} to gain' : '{0} to lose', fmtNum(Math.abs(S.targetW - weight.w)) + ' ' + S.unit)}</span>
       </div>}
-      {points.length > 0 && <HealthChart points={points} from={from} to={to} compact decimals={1} maxGap={3}
+      {points.length > 0 && <HealthChart points={points} from={from} to={to} compact decimals={2} maxGap={3}
         label={t('Body weight over the last 30 days')} />}
     </> : <div className="muted small">{S.weighIn === false
       ? t('No weigh-ins yet. Log your weight to start the curve.')

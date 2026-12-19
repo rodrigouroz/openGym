@@ -101,12 +101,14 @@ async function healthMetrics(request, env) {
   if (request.method !== 'GET') {
     return new Response('Method not allowed', { status: 405, headers: { ...headers, Allow: 'GET' } });
   }
-  if (env.AI_OWNER_EMAIL) {
-    // Access does not verify assertions on the local development origin.
-    if (url.origin === 'http://localhost:8787') return new Response('Forbidden', { status: 403, headers });
+  const ownerEmail = env.AI_OWNER_EMAIL;
+  if (!ownerEmail && env.ORIGIN !== 'http://localhost:8787') {
+    return new Response('Forbidden', { status: 403, headers });
+  }
+  if (ownerEmail) {
     let email;
     try { email = decodeJwt(request.headers.get('Cf-Access-Jwt-Assertion')).email; } catch {}
-    if (email !== env.AI_OWNER_EMAIL) return new Response('Forbidden', { status: 403, headers });
+    if (email !== ownerEmail) return new Response('Forbidden', { status: 403, headers });
   }
 
   const rawDays = url.searchParams.get('days')?.trim() ?? '';

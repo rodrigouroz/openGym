@@ -114,6 +114,7 @@ describe('Progreso → Salud', () => {
     expect(host.querySelector('.tiles')).toBeNull()
     expect(host.textContent).not.toContain('Activity (last 12 months)')
     expect(chart('Weight').querySelectorAll('circle')).toHaveLength(1)
+    expect([...chart('Weight').querySelectorAll('text')].map(text => text.textContent)).toContain('72.45')
     expect(section('Wellness').textContent).toContain('Protein goal partly met')
     expect(section('Karate').textContent).toMatch(/Rated.*540.*Default RPE.*120/s)
 
