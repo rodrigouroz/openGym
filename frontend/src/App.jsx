@@ -14,6 +14,7 @@ import { setSystemBarsLight } from './lib/system-bars.js'
 import { initBackButton } from './lib/back.js'
 import { useWakeLock } from './lib/wakelock.js'
 import { installViewportGuard } from './lib/viewport-guard.js'
+import { DESKTOP_QUERY, getScrollHost, getScrollPosition, isPageLocked, setScrollPosition } from './lib/page-scroll.js'
 import { installChipDrag } from './lib/hchips.js'
 import { syncPushSubscription } from './lib/push.js'
 import { MOBILE } from './lib/mobile.js'
@@ -46,7 +47,7 @@ import Measurements from './views/Measurements.jsx'
 import CoachIntake from './views/CoachIntake.jsx'
 import CoachSetup from './views/CoachSetup.jsx'
 
-// last known scrollY per route, so back-navigation can put the page where it was
+// Last known scroll position per route, for back navigation.
 const scrollPositions = new Map()
 
 const Library = lazy(() => import('./views/Library.jsx').catch(() => ({
@@ -178,13 +179,29 @@ function Shell() {
     openDeviceLinkRedeem()
   }, [ready, linkCode])
   useEffect(() => {
+    const desktop = window.matchMedia?.(DESKTOP_QUERY)
+    let host = getScrollHost()
     const onScroll = () => {
-      // Modals pins the body while a sheet is open; scrollY is 0 then, not a position.
-      if (document.body.style.position === 'fixed') return
-      scrollPositions.set(pathRef.current, window.scrollY)
+      if (host !== getScrollHost() || isPageLocked(host)) return
+      scrollPositions.set(pathRef.current, getScrollPosition(host))
     }
-    window.addEventListener('scroll', onScroll, { passive: true })
-    return () => window.removeEventListener('scroll', onScroll)
+    const onBreakpoint = () => {
+      const nextHost = getScrollHost()
+      if (nextHost === host) return
+      // The old host may already have lost its scroll range. Modals transfers locked pages.
+      if (!isPageLocked(host) && !isPageLocked(nextHost)) {
+        setScrollPosition(scrollPositions.get(pathRef.current) ?? getScrollPosition(host), nextHost)
+      }
+      host.removeEventListener('scroll', onScroll)
+      host = nextHost
+      host.addEventListener('scroll', onScroll, { passive: true })
+    }
+    host.addEventListener('scroll', onScroll, { passive: true })
+    desktop?.addEventListener?.('change', onBreakpoint)
+    return () => {
+      host.removeEventListener('scroll', onScroll)
+      desktop?.removeEventListener?.('change', onBreakpoint)
+    }
   }, [])
   useLayoutEffect(() => {
     const first = pathRef.current === null
@@ -194,7 +211,11 @@ function Shell() {
     // route — now, not a frame later: that frame landed on top of a scroll a view made on mount
     // (the superset card centring its row, views/Workout.jsx), and a smooth scroll cut off by a
     // scrollTo is simply gone.
-    if (navType !== 'POP' || first) { window.scrollTo(0, 0); return }
+    if (navType !== 'POP' || first) {
+      scrollPositions.set(loc.pathname, 0)
+      setScrollPosition(0)
+      return
+    }
     // A POP that stays on the route we are on is not a back-navigation: it is the history
     // entry a sheet pushed (Modals.jsx, #63) being unwound as the sheet closes. Nothing new
     // mounted, Modals puts the page back where it was itself, and a view that scrolled on
@@ -204,16 +225,16 @@ function Shell() {
     if (samePath) return
     const y = scrollPositions.get(loc.pathname) || 0
     // the restored view needs a layout pass before it is tall enough to scroll to y
-    const frame = window.requestAnimationFrame(() => window.scrollTo(0, y))
+    const frame = window.requestAnimationFrame(() => setScrollPosition(y))
     return () => window.cancelAnimationFrame(frame)
-  }, [loc.pathname, navType])
+  }, [loc.key, loc.pathname, navType])
   // bound to the workout, not to the route — checking Stats mid-session keeps the screen on
   useWakeLock(!!S.active && !S.active.editingWorkoutId && S.keepAwake !== false)
   // A running workout has the whole screen (v1.3.11): no tab bar, and the rest bar docks to the
   // bottom edge in its place. Its header's ⌄ goes back to the app, where the tab bar's Resume
   // brings it back.
   const inWorkout = loc.pathname === '/workout' && !!S.active
-  useEffect(() => {
+  useLayoutEffect(() => {
     document.body.classList.toggle('no-tabbar', inWorkout)
     return () => document.body.classList.remove('no-tabbar')
   }, [inWorkout])
@@ -222,57 +243,59 @@ function Shell() {
   const noTabs = inWorkout || loc.pathname === '/coach' || needsMobileOnboarding
 
   const authed = user || isGuest
-  if (!ready && !authed) return (
-    <div id="app">
-      <div style={{ paddingTop: '44vh', display: 'flex', justifyContent: 'center', fontSize: 34, color: 'var(--label-3)' }}>
-        <Icon name="dumbbell" />
-      </div>
-    </div>
-  )
+  const loading = !ready && !authed
 
   return (
     <>
-      {/* keyed on the route: a view that throws is contained, and switching tabs
-          re-mounts the boundary, so the tab bar is always a way out */}
-      <div id="app" className="vfade" key={loc.pathname}>
-        <ErrorBoundary>
-          {!authed ? <Login /> : needsMobileOnboarding ? <MobileOnboarding /> : (
-            <Routes>
-              <Route path="/home" element={<Home />} />
-              <Route path="/plan" element={<Plan />} />
-              <Route path="/plan/r/:id" element={<RoutineEdit />} />
-              <Route path="/workout" element={<Workout />} />
-              <Route path="/stats" element={<Stats search={loc.search} />} />
-              <Route path="/history" element={<History />} />
-              <Route path="/library" element={<LibraryRoute />} />
-              <Route path="/muscles" element={<Muscles />} />
-              <Route path="/structural-balance" element={<StructuralBalance />} />
-              <Route path="/progress-photos" element={<ProgressPhotos />} />
-              <Route path="/measurements" element={<Measurements />} />
-              <Route path="/settings" element={<SettingsRoute />} />
-              <Route path="/settings/:page" element={<SettingsRoute />} />
-              {/* The Coach screens gate themselves on the instance config; the routes exist
-                  unconditionally so a deep link from a notification lands somewhere sane
-                  rather than on the catch-all. */}
-              <Route path="/coach" element={<CoachChat />} />
-              <Route path="/coach/intake" element={<CoachIntake />} />
-              <Route path="/coach/proposal" element={<Navigate to="/coach" replace />} />
-              <Route path="/coach/setup" element={<CoachSetup />} />
-              <Route path="/admin" element={user?.admin ? <Admin /> : <Navigate to="/home" replace />} />
-              <Route path="*" element={<Navigate to="/home" replace />} />
-            </Routes>
+      <div id="app-scroll">
+        {/* Remount the error boundary on route changes so the tab bar is always a way out. */}
+        <div id="app" className={loading ? undefined : 'vfade'} key={loading ? undefined : loc.pathname}>
+          {loading ? (
+            <div style={{ paddingTop: '44vh', display: 'flex', justifyContent: 'center', fontSize: 34, color: 'var(--label-3)' }}>
+              <Icon name="dumbbell" />
+            </div>
+          ) : (
+            <ErrorBoundary>
+              {!authed ? <Login /> : needsMobileOnboarding ? <MobileOnboarding /> : (
+                <Routes>
+                  <Route path="/home" element={<Home />} />
+                  <Route path="/plan" element={<Plan />} />
+                  <Route path="/plan/r/:id" element={<RoutineEdit />} />
+                  <Route path="/workout" element={<Workout />} />
+                  <Route path="/stats" element={<Stats search={loc.search} />} />
+                  <Route path="/history" element={<History />} />
+                  <Route path="/library" element={<LibraryRoute />} />
+                  <Route path="/muscles" element={<Muscles />} />
+                  <Route path="/structural-balance" element={<StructuralBalance />} />
+                  <Route path="/progress-photos" element={<ProgressPhotos />} />
+                  <Route path="/measurements" element={<Measurements />} />
+                  <Route path="/settings" element={<SettingsRoute />} />
+                  <Route path="/settings/:page" element={<SettingsRoute />} />
+                  {/* The Coach screens gate themselves on the instance config; the routes exist
+                      unconditionally so a deep link from a notification lands somewhere sane
+                      rather than on the catch-all. */}
+                  <Route path="/coach" element={<CoachChat />} />
+                  <Route path="/coach/intake" element={<CoachIntake />} />
+                  <Route path="/coach/proposal" element={<Navigate to="/coach" replace />} />
+                  <Route path="/coach/setup" element={<CoachSetup />} />
+                  <Route path="/admin" element={user?.admin ? <Admin /> : <Navigate to="/home" replace />} />
+                  <Route path="*" element={<Navigate to="/home" replace />} />
+                </Routes>
+              )}
+            </ErrorBoundary>
           )}
-        </ErrorBoundary>
+        </div>
       </div>
-      {/* Outside #app: the view's fade-in animates a transform, and a fixed element inside it
-          would ride along with the page for the length of it. Decides for itself when to show —
-          including on the sign-in screen, when the server has just ended the session. */}
-      <SyncBanner />
-      {!noTabs && <TabBar onStart={startFlow} />}
-      <RestTimer />
-      <Modals />
-      <Toast />
-      <TimerFlash />
+      {!loading && (
+        <>
+          <SyncBanner />
+          {!noTabs && <TabBar onStart={startFlow} />}
+          <RestTimer />
+          <Modals />
+          <Toast />
+          <TimerFlash />
+        </>
+      )}
     </>
   )
 }

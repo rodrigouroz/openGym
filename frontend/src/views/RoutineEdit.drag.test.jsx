@@ -268,8 +268,9 @@ describe('routine long-press reorder', () => {
     expect(host.querySelector('.is-dragging')).toBeNull()
   })
 
-  it('autoscrolls only after lift and stops frames on cancel', () => {
+  it('autoscrolls the internal page host only after lift and stops on cancel', () => {
     const layout = mount([configured('a'), configured('b'), configured('c'), configured('d')])
+    host.id = 'app-scroll'
     host.style.overflowY = 'auto'
     Object.defineProperty(host, 'clientHeight', { configurable: true, value: 320 })
     Object.defineProperty(host, 'scrollHeight', { configurable: true, value: 900 })

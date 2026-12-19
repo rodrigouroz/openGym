@@ -3439,6 +3439,24 @@ describe('the workout screen chrome (v1.3.11)', () => {
     expect(mocks.S.gifSize).toBe('mini')
   })
 
+  it('restores the mobile page position after the media layout changes in either direction', async () => {
+    await mount([exercise('plain-bench', [false])], 0, { gifSize: 'mini' })
+    container.id = 'app-scroll'
+    const previousMedia = dom.matchMedia
+    dom.matchMedia = () => ({ matches: false })
+    const restore = vi.fn()
+    let position
+    Object.defineProperty(container, 'scrollTop', { get: () => position, set: restore })
+    try {
+      position = 120
+      await click(container.querySelector('.wthumb'))
+      expect(restore).toHaveBeenLastCalledWith(120)
+      position = 80
+      await click(container.querySelector('.workout-media-collapse'))
+      expect(restore).toHaveBeenLastCalledWith(80)
+    } finally { dom.matchMedia = previousMedia }
+  })
+
   it('shows the exact inventory weight in the progression note without updating the set', async () => {
     const target = { mode: 'reps', repsMin: 8, reps: 12, note: 'Coach instructions' }
     const session = d => ({ d, entries: [{

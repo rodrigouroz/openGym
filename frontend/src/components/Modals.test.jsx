@@ -51,6 +51,8 @@ function installDom() {
   const parsed = parseHTML('<!doctype html><html><body><div id="root"></div></body></html>')
   dom = parsed.window
   dom.scrollTo = vi.fn()
+  dom.visualViewport = undefined
+  dom.requestAnimationFrame = undefined
   globalThis.window = dom
   globalThis.document = dom.document
   Object.defineProperty(globalThis, 'navigator', { configurable: true, value: dom.navigator })
@@ -173,14 +175,110 @@ describe('Modals scroll restoration', () => {
   it('does not undo a newer workout scroll anchor with its delayed keyboard restore', async () => {
     vi.useFakeTimers()
     try {
+      const frames = []
+      dom.requestAnimationFrame = fn => { frames.push(fn); return frames.length }
       await setSheets([sheet('layout')])
       document.body.style.top = '-800px'
       await setSheets([])
       window.scrollTo.mockClear()
       window.dispatchEvent(new dom.Event('workout-scroll-anchor'))
+      frames.forEach(fn => fn())
       await act(async () => { vi.advanceTimersByTime(350) })
       expect(window.scrollTo).not.toHaveBeenCalled()
     } finally { vi.useRealTimers() }
+  })
+
+  it('does not apply a desktop restore to a different route', async () => {
+    vi.useFakeTimers()
+    try {
+      const frames = []
+      dom.requestAnimationFrame = fn => { frames.push(fn); return frames.length }
+      await setSheets([sheet('menu')])
+      await setSheets([])
+      dom.scrollTo.mockClear()
+      locationMock.href = 'https://opengym.test/#/stats'
+      frames.forEach(fn => fn())
+      vi.advanceTimersByTime(400)
+      expect(dom.scrollTo).not.toHaveBeenCalled()
+
+      await setSheets([sheet('another')])
+      locationMock.href = 'https://opengym.test/#/home'
+      await setSheets([])
+      expect(dom.scrollTo).not.toHaveBeenCalled()
+    } finally { vi.useRealTimers() }
+  })
+})
+
+describe('mobile sheet scroll lock', () => {
+  function mobilePage() {
+    const desktop = Object.assign(new dom.EventTarget(), { matches: false })
+    dom.matchMedia = () => desktop
+    const page = document.createElement('div')
+    page.id = 'app-scroll'
+    page.scrollTop = 240
+    container.appendChild(page)
+    return { page, desktop }
+  }
+
+  it('keeps the internal host locked through the stack and leaves its updated position on close', async () => {
+    vi.useFakeTimers()
+    try {
+      const { page } = mobilePage()
+      dom.innerHeight = 800
+      dom.visualViewport = { height: 460 }
+      const first = sheet('layout')
+      await setSheets([first, sheet('second')])
+      expect(page.classList.contains('app-scroll-locked')).toBe(true)
+      expect(document.body.style.position || '').toBe('')
+      expect(page.scrollTop).toBe(240)
+      await setSheets([first])
+      expect(page.classList.contains('app-scroll-locked')).toBe(true)
+      page.scrollTop = 190
+      await setSheets([])
+      expect(page.classList.contains('app-scroll-locked')).toBe(false)
+      expect(page.scrollTop).toBe(190)
+      vi.advanceTimersByTime(400)
+      expect(dom.scrollTo).not.toHaveBeenCalled()
+    } finally { vi.useRealTimers() }
+  })
+
+  it('moves the lock and workout anchor between hosts while a sheet is open', async () => {
+    const { page, desktop } = mobilePage()
+    await setSheets([sheet('layout')])
+    page.scrollTop = 190
+    dom.dispatchEvent(new dom.Event('workout-scroll-anchor'))
+    desktop.matches = true
+    page.scrollTop = 0
+    desktop.dispatchEvent(new dom.Event('change'))
+    expect(page.classList.contains('app-scroll-locked')).toBe(false)
+    expect(document.body.style.top).toBe('-190px')
+
+    document.body.style.top = '-155px'
+    desktop.matches = false
+    desktop.dispatchEvent(new dom.Event('change'))
+    expect(document.body.style.position).toBe('')
+    expect(page.classList.contains('app-scroll-locked')).toBe(true)
+    expect(page.scrollTop).toBe(155)
+    await setSheets([])
+    expect(page.classList.contains('app-scroll-locked')).toBe(false)
+    expect(dom.scrollTo).not.toHaveBeenCalled()
+  })
+
+  it('removes the mobile lock on StrictMode unmount', async () => {
+    await act(async () => root.unmount())
+    root = createRoot(container)
+    const desktop = Object.assign(new dom.EventTarget(), { matches: false })
+    dom.matchMedia = () => desktop
+    mocks.state.sheets = [sheet('already-open')]
+    await act(async () => {
+      root.render(<><div id="app-scroll" /><React.StrictMode><Modals /></React.StrictMode></>)
+    })
+    const page = document.getElementById('app-scroll')
+    expect(page.classList.contains('app-scroll-locked')).toBe(true)
+    await act(async () => root.unmount())
+    root = null
+    expect(page.classList.contains('app-scroll-locked')).toBe(false)
+    expect(dom.scrollTo).not.toHaveBeenCalled()
   })
 })
 

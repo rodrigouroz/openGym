@@ -128,4 +128,55 @@ describe('rating a superset set closes a sheet and moves the marker in one tap',
     expect(useStore.getState().S.active.cur).toBe(1)
     expect(scrolls).toEqual([host.querySelectorAll('.setrow')[2]])
   })
+
+  it('scrolls to the partner immediately after unlocking the mobile page', async () => {
+    const matchMedia = window.matchMedia.bind(window)
+    const media = vi.spyOn(window, 'matchMedia').mockImplementation(query =>
+      query.includes('1000px') ? { matches: false } : matchMedia(query))
+    try {
+      await mount()
+      host.id = 'app-scroll'
+      host.scrollTop = 200
+      await click(host.querySelector('.setrow .effcell.is-empty'))
+      expect(host.classList.contains('app-scroll-locked')).toBe(true)
+      scrolls.length = 0
+      await click(document.querySelector('.effpick .item.menu-item'))
+      expect(host.classList.contains('app-scroll-locked')).toBe(false)
+      expect(host.scrollTop).toBe(200)
+      expect(scrolls).toEqual([host.querySelectorAll('.setrow')[2]])
+      await runFrames()
+      await act(async () => { vi.advanceTimersByTime(400) })
+      expect(scrolls).toEqual([host.querySelectorAll('.setrow')[2]])
+    } finally { media.mockRestore() }
+  })
+
+  it('does not center an offscreen row when a mobile sheet switches to Cards without moving the marker', async () => {
+    const matchMedia = window.matchMedia.bind(window)
+    const media = vi.spyOn(window, 'matchMedia').mockImplementation(query =>
+      query.includes('1000px') ? { matches: false } : matchMedia(query))
+    const rect = vi.spyOn(Element.prototype, 'getBoundingClientRect').mockImplementation(() => ({
+      top: 900, bottom: 950,
+    }))
+    try {
+      useStore.setState(state => ({ S: { ...state.S, workoutView: 'list' } }))
+      host.id = 'app-scroll'
+      await mount()
+      await runFrames()
+      await act(async () => useUI.getState().openSheet(() => <div>Layout</div>))
+      expect(host.classList.contains('app-scroll-locked')).toBe(true)
+      scrolls.length = 0
+      await act(async () => {
+        useUI.getState().closeSheet(useUI.getState().sheets.at(-1).id)
+        useStore.setState(state => ({ S: { ...state.S, workoutView: 'cards' } }))
+      })
+      expect(host.classList.contains('app-scroll-locked')).toBe(false)
+      expect(useStore.getState().S.active.cur).toBe(0)
+      expect(scrolls).toEqual([])
+      await runFrames()
+      expect(scrolls).toEqual([])
+    } finally {
+      rect.mockRestore()
+      media.mockRestore()
+    }
+  })
 })
