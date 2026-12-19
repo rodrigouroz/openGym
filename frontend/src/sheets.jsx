@@ -4,12 +4,12 @@ import { useUI } from './store/useUI.js'
 import { EXDB, EXIDX, BODYPARTS, isCardio, isBodyweightEq, allExercises, equipmentOf, byCategory, smOf, searchExercises, similarExercises, exOr, isAssisted, betterWeight, beatsWeight, isCustomEx } from './lib/exercises.js'
 import { activeProfile, exAvailable, ALL_EQUIPMENT, newProfile, profileEquipment, ACC_V } from './lib/equipment.js'
 import { fmtDate, fmtDateRange, fmtNum, fmtPlate, exerciseNameText, fmtVol, fmtDur, durPart, todayISO, isoOf, uid, exCount, routineCount, setsWorkCount, DAYN, DAYS, weekOrder, weekStartOf, weekDayOffset, MONTHS_LONG, ACCENTS } from './lib/format.js'
-import { lastEntryFor, bestWeightFor, bestWeightForEntry, buildSets, effectiveRoutineIds, workoutDay, workoutVolume, setsDone, setsDoneActive, setUnitsTotal, lastBW, sessionSections, setLabel, defaultConfig, cleanupSg, modeOf, effortOf, EFFORT, capEffort, stepEffort, isBw, isPerSide, sideReps, workSetsDone, applyIntensifierPlan, MAX_PLANNED_WARMUPS, NOTE_MAX } from './lib/history.js'
+import { bestWeightFor, bestWeightForEntry, buildSets, effectiveRoutineIds, workoutDay, workoutVolume, setsDone, setsDoneActive, setUnitsTotal, lastBW, sessionSections, setLabel, defaultConfig, cleanupSg, modeOf, effortOf, EFFORT, capEffort, stepEffort, isBw, isPerSide, sideReps, workSetsDone, applyIntensifierPlan, MAX_PLANNED_WARMUPS, NOTE_MAX } from './lib/history.js'
 import { usesBar, defaultBarWeight, hasBarOverride, isNoBar } from './lib/bar.js'
 import { PLATE_SIZES, pairsOf, ownsPlates, withPlatePairs, withStandardPlates, withLoadKind, loadKindFor, baseWeightFor, dropGrid } from './lib/plates.js'
 import { toScale, rirOf, EFFORT_PRESETS, effortColor } from './lib/effort.js'
 import { beep, vibrate } from './lib/sound.js'
-import { t, tn, dateLocale, instrFor, instrTranslated, descFor, exerciseNameFor, exerciseNameClass, getLang, useLang } from './lib/i18n.js'
+import { t, tn, dateLocale, instrFor, instrTranslated, descFor, exerciseNameFor, exerciseNameClass, baseLang, getLang, useLang } from './lib/i18n.js'
 import { nav, closeThenNav, navToWorkout } from './lib/nav.js'
 import { buildStarterPlan, starterPlanDays, starterPlanOptions } from './lib/starter.js'
 import Media, { Thumb } from './components/Media.jsx'
@@ -29,12 +29,12 @@ import BodyMap from './components/BodyMap.jsx'
 import MuscleExplorer from './components/MuscleExplorer.jsx'
 import ExerciseViewToggle from './components/ExerciseViewToggle.jsx'
 import { sameMuscleFirst, swapMuscleOf } from './lib/similar-exercises.js'
-import { exerciseMuscleSnapshot, loadOfWorkouts, MUSCLES, MUSCLE_NAME, muscleWeightsOf, normalizeMuscleGroups, hasExplicitMuscleMetadata, inMuscleOrder } from './lib/muscles.js'
+import { exerciseMuscleSnapshot, loadOfWorkouts, MUSCLES, MUSCLE_NAME, musclesOf, muscleWeightsOf, normalizeMuscleGroups, hasExplicitMuscleMetadata, inMuscleOrder, rankOf } from './lib/muscles.js'
 import { parseImport, mergeImport } from './lib/import-csv.js'
 import { importHevyData, HevyApiError, HEVY_DEV_SETTINGS, mergeHevyRoutines } from './lib/import-hevy.js'
 import { buildPlanBundle, parsePlan, mergePlan, printPlan, planPrintHTML } from './lib/plan-share.js'
 import { estimate1RM, best1RM, is1RMRecord, REP_CAP, formulaOf, FORMULA_NAMES } from './lib/onerm.js'
-import { exerciseHistory } from './lib/exercise-history.js'
+import { bestSetFor, exerciseHistory } from './lib/exercise-history.js'
 import { isBellEx, dbLoadOf, dbLoadFor, withDbLoad, withMeaning, historyAs, entryDbLoad, currentDbLoad, isOneArm, ownedWeightsFor, dumbbellsOf, ownsDumbbells, withDumbbells, presetWeights, cleanWeights } from './lib/dumbbells.js'
 import { policyFor, defaultIncrement, POLICIES_FOR, POLICY_NAME, POLICY_DESC, MAX_BW_SETS, MAX_TRIPLE_SETS, weightIncrement } from './lib/progression.js'
 import { normalizeRepRange } from './lib/rep-range.js'
@@ -945,10 +945,9 @@ function OneRM({ ex }) {
 // A muscle the catalogue credits with nothing (a bench press's biceps, #359) is not one it trains,
 // so it is not shown as a tag either; "By muscle" already leaves the exercise out.
 const trainedBy = ex => { const weights = muscleWeightsOf(ex); return slug => weights[slug] !== 0 }
-// The detail page's tags: body part, main muscles, equipment, then up to three helpers. A word
-// says once what it says: the body part "Chest" and the main muscle "Chest" of a bench press
-// were two tags (QA 10-06), and a helper never repeats a main muscle.
-export function detailTags(ex) {
+export function detailTags(ex, load = musclesOf(ex)) {
+  const { worked } = rankOf(load)
+  const primaryWeight = load[worked[0]]
   const seen = new Set()
   const out = []
   const add = (label, extra) => {
@@ -958,14 +957,18 @@ export function detailTags(ex) {
     out.push({ key: out.length, label, ...extra })
     return true
   }
-  add(t(ex.bp), { acc: true })
-  if (ex.bp === 'cardio') add(t(MUSCLE_NAME['cardiovascular system']), { icon: 'figureStrength' })
-  else for (const s of (ex.primaries?.length ? ex.primaries : (ex.tg ? [ex.tg] : [])).filter(trainedBy(ex))) add(t(MUSCLE_NAME[s] || s), { icon: 'figureStrength' })
+  for (const muscle of worked.filter(m => load[m] === primaryWeight)) {
+    add(t(MUSCLE_NAME[muscle]), { acc: true, icon: 'figureStrength' })
+  }
+  if (!out.length) {
+    const fallback = ex.bp === 'cardio' ? MUSCLE_NAME['cardiovascular system'] : ex.bp
+    if (fallback) add(t(fallback), { acc: true })
+  }
   add(t(ex.eq), { icon: 'kettlebell' })
   let helpers = 0
-  for (const s of (ex.secondaries?.length ? ex.secondaries : smOf(ex)).filter(trainedBy(ex))) {
+  for (const muscle of worked.filter(m => load[m] !== primaryWeight)) {
     if (helpers >= 3) break
-    if (add(t(MUSCLE_NAME[s] || s))) helpers++
+    if (add(t(MUSCLE_NAME[muscle]))) helpers++
   }
   return out
 }
@@ -973,8 +976,29 @@ export function detailTags(ex) {
 function ExerciseDetail({ ex, close }) {
   useLang() // the description and steps arrive in their own chunk the first time a sheet asks
   const st = useStore(s => s.S)
-  const last = lastEntryFor(st, ex.id)
-  const best = bestWeightFor(st, ex.id, currentDbLoad(st, ex.id))
+  const load = musclesOf(ex)
+  const tags = detailTags(ex, load)
+  const primary = new Intl.ListFormat(dateLocale()).format(tags.filter(tag => tag.acc).map(tag => tag.label))
+  const instructions = instrFor(ex)
+  const translatedSteps = getLang() !== 'en' && instrTranslated(ex)
+  const cuePrefix = /^Clave:\s*/i
+  const isCue = step => cuePrefix.test(step)
+  const steps = instructions.filter(step => !isCue(step))
+  const cues = instructions.filter(isCue)
+  const description = descFor(ex, { fallback: !translatedSteps })
+  const meaning = currentDbLoad(st, ex.id)
+  const history = useMemo(() => {
+    const h = exerciseHistory(st, ex.id, { limit: 4 })
+    return { ...h, bestSet: bestSetFor(st, ex.id, h.mode, meaning) }
+  }, [st.workouts, ex.id, meaning])
+  const best = history.bestSet
+  const speed = speedUnitOf(st)
+  const simpleLoad = best && history.mode === 'reps' && best.set.w > 0 && !best.set.sides
+    && !best.target?.dbLoad && !isBw({ ...best.target, id: ex.id })
+  const bestLabel = best && (simpleLoad
+    ? `${fmtNum(best.set.w)} ${st.unit} × ${best.set.r}`
+    : setLabel(ex.id, best.set, best.target, speed))
+  const shortDate = iso => new Date(iso + 'T12:00:00').toLocaleDateString(dateLocale(), { day: 'numeric', month: 'numeric' })
   const fav = isFav(st, ex.id)
   const flipFav = () => {
     let on = false
@@ -989,14 +1013,40 @@ function ExerciseDetail({ ex, close }) {
         <Icon name={fav ? 'starFill' : 'star'} />
       </button>
     </div>
-    <Media ex={ex} />
-    <div className="row" style={{ gap: 6, flexWrap: 'wrap', margin: '10px 0' }}>
-      {detailTags(ex).map(tg => <span key={tg.key} className={'tag' + (tg.acc ? ' acc' : '')}>{tg.icon && <Icon name={tg.icon} />}{tg.label}</span>)}
+    <div className="exdetail-visuals">
+      <div className="exdetail-media"><Media ex={ex} /></div>
+      <div className="exdetail-muscles">
+        <div role="img" aria-label={t('Muscle map')}>
+          <BodyMap className="exdetail-map" load={load} body={st.body} />
+        </div>
+        {primary && <div className="small muted">{primary}</div>}
+      </div>
     </div>
-    {descFor(ex) && <div className="exnote">{descFor(ex)}</div>}
-    {best > 0 && <div className="small row" style={{ marginBottom: 6, gap: 5 }}><Icon name="trophy" style={{ fontSize: 14, color: 'var(--yellow)' }} />{t('Best:')} <b className="accent" style={{ whiteSpace: 'nowrap' }}>{fmtNum(best)} {st.unit}</b>{last ? ` · ${t('last')} ${fmtDate(last.d)}: ${last.sets.map(s => setLabel(ex.id, s, last.target, speedUnitOf(st))).join(', ')}` : ''}</div>}
+    <div className="row" style={{ gap: 6, flexWrap: 'wrap', margin: '10px 0' }}>
+      {tags.map(tg => <span key={tg.key} className={'tag nocap' + (tg.acc ? ' acc' : '')}>{tg.icon && <Icon name={tg.icon} />}{tg.label}</span>)}
+    </div>
+    {description && <div className="exnote">{description}</div>}
     <Button variant="primary" icon="plus" style={{ margin: '10px 0 4px' }} onClick={() => addToRoutineSheet(ex)}>{t('Add to my plan')}</Button>
-    {last && <Button icon="history" style={{ marginTop: 4 }} onClick={() => exerciseHistorySheet(ex.id)}>{t('History')}</Button>}
+    {instructions.length > 0 && <>
+      <h4 className="sec">{t('How to')}{getLang() !== 'en' && !translatedSteps && <span className="dim" style={{ textTransform: 'none', letterSpacing: 0 }}> · {t('instructions in English')}</span>}</h4>
+      {steps.length > 0 && <ol className="steps-list">{steps.map((step, i) => <li key={i}>{step}</li>)}</ol>}
+      {cues.map((cue, i) => <div className="exdetail-cue small" key={i} role="note">
+        <b>{t('Key tip:')}</b> {cue.replace(cuePrefix, '')}
+      </div>)}
+    </>}
+    <h4 className="sec">{t('Your history')}</h4>
+    {best && <div className="small exdetail-best">
+      {t('Personal best:')} <b>{bestLabel}</b> <span className="muted">(<time dateTime={best.d}>{shortDate(best.d)}</time>)</span>
+    </div>}
+    {history.total > 0 ? <>
+      <div className="list exdetail-history">
+        {history.sessions.map(s => <div key={s.id} className="item small">
+          <time className="muted" dateTime={s.d}>{shortDate(s.d)}</time>
+          <span>{s.sets.map(x => setLabel(ex.id, x, s.target, speed)).join(' · ')}</span>
+        </div>)}
+      </div>
+      <Button icon="history" style={{ marginTop: 4 }} onClick={() => exerciseHistorySheet(ex.id)}>{t('History')}</Button>
+    </> : <div className="small muted">{t('You haven’t logged this exercise yet.')}</div>}
     {isCustomEx(ex) && <div className="row" style={{ gap: 8, marginTop: 8 }}>
       <Button icon="pencil" style={{ flex: 1 }} onClick={() => { close(); customExSheet(ex) }}>{t('Edit')}</Button>
       <Button variant="danger" icon="trash" style={{ flex: 1 }} onClick={() => deleteCustomEx(ex, close)}>{t('Delete')}</Button>
@@ -1016,7 +1066,6 @@ function ExerciseDetail({ ex, close }) {
         calculator would answer "your 1RM is 23 kg" about a number that gets smaller as you get
         stronger (issue #232). Cardio has none for the same kind of reason. */}
     {!isCardio(ex) && !isAssisted(ex) && <OneRM ex={ex} />}
-    {instrFor(ex).length > 0 &&<><h4 className="sec">{t('How to')}{getLang() !== 'en' && !instrTranslated(ex) && <span className="dim" style={{ textTransform: 'none', letterSpacing: 0 }}> · {t('instructions in English')}</span>}</h4><ol className="steps-list">{instrFor(ex).map((s, i) => <li key={i}>{s}</li>)}</ol></>}
     {/* The catalogue is community-edited (catalogue/README.md): a wrong muscle, a clumsy step or a
         missing translation is one tap from an issue that already names the exercise. */}
     {!isCustomEx(ex) && !ex.missing && <a className="small dim exfix-link" target="_blank" rel="noopener"
@@ -2688,7 +2737,10 @@ export const workoutDetailSheet = w => ui().openSheet(close => <WorkoutDetail w=
 /* ============================ calendar ============================ */
 function Calendar({ start, close }) {
   const st = useStore(s => s.S)
-  const [cur, setCur] = useState(() => { const d = start ? new Date(start) : new Date(); d.setDate(1); return d })
+  const [cur, setCur] = useState(() => {
+    const d = start ? new Date(start + 'T12:00:00') : new Date()
+    return new Date(d.getFullYear(), d.getMonth(), 1)
+  })
   const y = cur.getFullYear(), mo = cur.getMonth()
   const byDay = {}
   st.workouts.forEach(w => {
@@ -3307,6 +3359,18 @@ function CardioDone({ st, w }) {
 
 function FinishSummary({ w, prs, e1prs = [], close }) {
   const st = useStore(s => s.S)
+  const load = loadOfWorkouts([w])
+  const { worked } = rankOf(load)
+  const list = new Intl.ListFormat(dateLocale())
+  const spanish = baseLang(getLang()) === 'es'
+  const leaders = list.format(worked.slice(0, 3).map((m, i) => {
+    const name = t(MUSCLE_NAME[m])
+    return spanish && i > 0 ? name.toLocaleLowerCase(dateLocale()) : name
+  }))
+  const legs = ['gluteal', 'quadriceps', 'hamstring', 'adductors', 'hip-flexors', 'calves', 'tibialis'].some(m => load[m] > 0)
+  const core = ['abs', 'obliques', 'lower-back'].some(m => load[m] > 0)
+  const skipped = !legs && !core ? t('No leg or core work today.')
+    : !legs ? t('No leg work today.') : !core ? t('No core work today.') : ''
   return <div style={{ textAlign: 'center', padding: '8px 0' }}>
     <div style={{ fontSize: 44, display: 'flex', justifyContent: 'center', color: 'var(--acc)' }}><Icon name="trophy" /></div>
     <h3 style={{ margin: '8px 0' }}>{t('Workout complete!')}</h3>
@@ -3321,7 +3385,15 @@ function FinishSummary({ w, prs, e1prs = [], close }) {
       {e1prs.map(p => <div key={p.id} className="small accent row" style={{ gap: 5 }}><Icon name="chartLine" style={{ fontSize: 13 }} />{t('Best estimated 1RM:')} <span className={exerciseNameClass(EXIDX[p.id])}>{EXIDX[p.id] ? exerciseNameFor(EXIDX[p.id]) : p.id}</span> · {fmtNum(p.est)} {st.unit}</div>)}
     </div>}
     <h4 className="sec" style={{ textAlign: 'start' }}>{t('What you just trained')}</h4>
-    <BodyMap load={loadOfWorkouts([w])} body={st.body} />
+    <div role="img" aria-label={t('Muscle map')}>
+      <BodyMap className="finish-muscle-map" load={load} body={st.body} />
+    </div>
+    <p className="small muted finish-muscle-line">
+      {worked.length === 0 ? t('No strength work logged today.')
+        : worked.length === 1 ? t('{0} did the most work.', leaders)
+          : t('{0} did most of the work.', leaders)}
+      {worked.length > 0 && skipped && ' ' + skipped}
+    </p>
     <div style={{ height: 14 }} />
     <LastAndNext st={st} w={w} />
     <CardioDone st={st} w={w} />

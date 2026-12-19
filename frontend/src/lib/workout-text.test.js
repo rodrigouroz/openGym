@@ -100,9 +100,9 @@ describe('workoutText exercise names per language', () => {
   const nameLine = () => workoutText(w, { unit: 'kg', nameOf: e => exerciseNameFor(EXIDX[e.id]) }).split('\n\n')[1].split('\n')[0]
   afterEach(() => _setLangState('en', {}, null, null))
 
-  it('keeps German as the pack writes it and title-cases the lower-case packs', () => {
+  it('uses the display casing for each translated name', () => {
     const expected = {
-      de: 'Bankdrücken mit Langhantel', es: 'Press De Banca Con Barra', fr: 'Développé Couché À La Barre',
+      de: 'Bankdrücken mit Langhantel', es: 'Press de banca con barra', fr: 'Développé Couché À La Barre',
       it: 'Panca Piana Con Bilanciere', 'pt-BR': 'Supino Com Barra', ru: 'Жим Штанги Лёжа', hu: 'Fekvenyomás Rúddal',
       pl: 'Wyciskanie Sztangi Na Ławce Płaskiej',
     }

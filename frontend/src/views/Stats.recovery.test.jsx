@@ -185,7 +185,7 @@ async function unmountStats() {
 function muscleCard() {
   return [...container.querySelectorAll('.card')].find(card =>
     [...card.querySelectorAll('.seg button')].some(button =>
-      ['Muscle balance', 'Fatigue', 'Strength'].includes(button.textContent.trim())))
+      ['Muscles worked', 'Fatigue', 'Strength'].includes(button.textContent.trim())))
 }
 
 function buttonWithText(scope, text) {
@@ -228,15 +228,14 @@ afterEach(async () => {
 describe('Stats muscle recovery view runtime', () => {
   it('dispatches real clicks through Balance, Fatigue, and Strength and preserves selection', async () => {
     await mountStats()
-    expectPressed(viewButton('Muscle balance'))
-    expectPressed(balanceRangeButton('Week'))
+    expectPressed(viewButton('Muscles worked'))
+    expectPressed(balanceRangeButton('30 days'))
 
-    await click(balanceRangeButton('30d'))
-    await click(buttonWithText(muscleCard(), 'All'))
-    await click(muscleCard().querySelector('[data-muscle="chest"]'))
+    await click(buttonWithText(muscleCard(), 'by sets worked'))
     expect(buttonWithText(muscleCard(), 'Hard')).toBeTruthy()
 
     await click(viewButton('Fatigue'))
+    await click(muscleCard().querySelector('[data-muscle="chest"]'))
     expectPressed(viewButton('Fatigue'))
     expect(lastMap().thresholds).toBeTruthy()
     expect(container.textContent).toContain('Fatigue shows how recently each muscle was trained. High means rest.')
@@ -245,18 +244,17 @@ describe('Stats muscle recovery view runtime', () => {
     await click(viewButton('Strength'))
     expectPressed(viewButton('Strength'))
     expect(lastMap().thresholds.at(-1)).toEqual({ at: 1, level: 4 })
+    expect(lastMap().selected).toBe('chest')
     expect(container.textContent).toContain('Strength shows retained muscle strength. Train again to reset it.')
 
-    await click(viewButton('Muscle balance'))
-    expectPressed(balanceRangeButton('30d'))
+    await click(viewButton('Muscles worked'))
+    expectPressed(balanceRangeButton('30 days'))
     expect(buttonWithText(muscleCard(), 'Hard')).toBeTruthy()
-    expect(lastMap().selected).toBe('chest')
     expect(lastMap().load.chest).toBe(7)
   })
 
   it('updates the rendered Fatigue map and Balance window on the real 60-second interval', async () => {
     await mountStats()
-    await click(balanceRangeButton('30d'))
     await click(viewButton('Fatigue'))
     await click(muscleCard().querySelector('[data-muscle="chest"]'))
 
@@ -275,7 +273,7 @@ describe('Stats muscle recovery view runtime', () => {
 
     await click(viewButton('Strength'))
     expect(lastMap().load.quadriceps).toBeLessThan(1)
-    await click(viewButton('Muscle balance'))
+    await click(viewButton('Muscles worked'))
     expect(lastMap().load.chest).toBe(6)
   })
 

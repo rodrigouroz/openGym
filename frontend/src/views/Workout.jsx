@@ -1,14 +1,14 @@
-import { Fragment, useEffect, useId, useRef, useState } from 'react'
+import { Fragment, useEffect, useId, useLayoutEffect, useRef, useState } from 'react'
 import SwipeCards from '../components/SwipeCards.jsx'
 import SwipeRow from '../components/SwipeRow.jsx'
 import { useNavigate } from 'react-router-dom'
 import { useStore } from '../store/useStore.js'
 import { workoutControls } from '../lib/workout-controls.js'
 import { useUI } from '../store/useUI.js'
-import { exOr, betterWeight } from '../lib/exercises.js'
+import { exOr } from '../lib/exercises.js'
 import { usesBar } from '../lib/bar.js'
 import { loadKindFor, baseWeightFor, inventoryFor, rowLoad, sameLoad, plateDelta, dropGrid } from '../lib/plates.js'
-import { effectiveRoutines, effectiveRoutineIds, lastEntryFor, bestWeightFor, bestWeightForEntry, buildSets, freestyleConfig, defaultConfig, setsDoneActive, setUnitsTotal, supersetUnits, unitOf, setLabel, modeOf, isBw, isPerSide, repStep, EFFORT, effortOf, stepEffort, capEffort, cascadeWeight, insertWarmupRow, barFloor, makeWarmupAt, canBeWarmup, makeWorkAt, removeRowAt, removeLastSet, setSpanAt, copyRowAt, copySpanAt, insertRowAt, pairAdjacent, unpairSuperset, cleanupSg, applyIntensifierPlan, pinnedNoteFor, exNoteFor, setsRepsOf } from '../lib/history.js'
+import { effectiveRoutines, effectiveRoutineIds, lastEntryFor, bestWeightForEntry, buildSets, freestyleConfig, defaultConfig, setsDoneActive, setUnitsTotal, supersetUnits, unitOf, setLabel, modeOf, isBw, isPerSide, repStep, EFFORT, effortOf, stepEffort, capEffort, cascadeWeight, insertWarmupRow, barFloor, makeWarmupAt, canBeWarmup, makeWorkAt, removeRowAt, removeLastSet, setSpanAt, copyRowAt, copySpanAt, insertRowAt, pairAdjacent, unpairSuperset, cleanupSg, applyIntensifierPlan, pinnedNoteFor, exNoteFor, setsRepsOf } from '../lib/history.js'
 import { fmtNum, fmtPlate, exerciseNameText, fmtDate, fmtDaysAgo, todayISO, exCount, DAYN } from '../lib/format.js'
 import { speedUnitOf, toSpeed, fromSpeed } from '../lib/speed.js'
 import { clampIncline, hasIncline, inclineFits, inclineFrom, INCLINE_STEP } from '../lib/incline.js'
@@ -34,6 +34,7 @@ import Icon from '../components/Icon.jsx'
 import { Button, Check, NumberField } from '../components/ui.jsx'
 import { defaultIncrement, weightIncrement, stepWeight } from '../lib/progression.js'
 import { progressionGuidance } from '../lib/progression-copy.js'
+import { progressionHint } from '../lib/progression-hint.js'
 import { buildPlannedEntry, plannedConfigOf, builtOutOfProgression } from '../lib/session-start.js'
 import { routineChangesFromEntry, updateRoutineFromEntry } from '../lib/routines.js'
 import { sessionNoProg, setSessionNoProg, setEntryNoProg, joinSessionNoProg } from '../lib/session-noprog.js'
@@ -43,7 +44,7 @@ import { bestSetFor } from '../lib/exercise-history.js'
 import { isWarmupRow, isFailureSet, toggleFailure, isDropSet, isRestPauseSet, dropsOf, clustersOf, addDrop, addCluster, removeDropAt, removeClusterAt, setDropAt, setClusterAt, nextDropWeight, nextBurstReps, isSideSet, makeSideSet, setSideField, toggleSide, addSideDrop, removeSideDropAt, setSideDropAt, addSideCluster, removeSideClusterAt, setSideClusterAt, WEIGHT_ORIGIN_MANUAL } from '../lib/workout-model.js'
 import { canMoveActiveWorkoutUnit, moveActiveWorkoutUnit, canMoveActiveWorkoutEntry, moveActiveWorkoutEntry } from '../lib/active-workout-order.js'
 import { nextOpenSet, workoutKeyAction } from '../lib/workout-keys.js'
-import { MUSCLE_NAME } from '../lib/muscles.js'
+import { MUSCLE_NAME, musclesOf } from '../lib/muscles.js'
 import FocusView from './FocusView.jsx'
 import { withMeaning, historyAs, dbLoadFor, entryDbLoad, bellsIn, ownedWeightsFor, stepOwned } from '../lib/dumbbells.js'
 
@@ -103,7 +104,29 @@ const RTL_LETTER = /[֐-ࣿיִ-﷿ﹰ-﻿]/
 // enough to turn over, far shorter than the rest the set earns once both sides are held.
 const SWITCH_SIDES_SEC = 10
 
-function ExerciseBlock({ entryIdx, compact, dense, editing, onToggle, onToggleSide, onField, onAddSet, onRemoveSet, onAddWarmup, onRemoveSetAt, onCopySetAt, onStartTimed, onPairPrev, onPairNext, onSetRowRef, onProgressionSettings, onRest, onNoProg, routineUpdate, onSwap, onMoveUp, onMoveDown, canMoveUp, canMoveDown, onRemoveExercise, busy }) {
+function ProgressionNote({ hint, unit }) {
+  const load = `${fmtPlate(hint.weight)} ${unit} × ${hint.reps.join('/')}`
+  const effort = hint.rirMin === hint.rirMax ? fmtNum(hint.rirMin) : `${fmtNum(hint.rirMin)}–${fmtNum(hint.rirMax)}`
+  const loadSlot = '\uFFFC'
+  const evidence = hint.sameReps
+    ? hint.routine
+      ? t('In your last {0} sessions of {1} you did {2}, with RIR {3}.', hint.sessions, hint.routine, loadSlot, effort)
+      : t('In your last {0} sessions you did {1}, with RIR {2}.', hint.sessions, loadSlot, effort)
+    : t('You hit the top of the range in your last {0} sessions with RIR {1}. Most recently: {2}.', hint.sessions, effort, loadSlot)
+  const suggestion = hint.nextWeight != null
+    ? t('If you hit {0} again on every set today, try {1} next time.', hint.repsMax, `${fmtPlate(hint.nextWeight)} ${unit}`)
+    : t('If you hit {0} again on every set today, try a little more weight next time.', hint.repsMax)
+  const [before, after] = evidence.split(loadSlot)
+  return <div className="progression-hint" role="note">
+    <Icon name="arrowUp" />
+    <div><strong>{t('Ready to increase the weight.')}</strong>
+      <div>{before}<b>{load}</b>{after}</div>
+      <div>{suggestion} {t('The weight won’t change on its own.')}</div>
+    </div>
+  </div>
+}
+
+function ExerciseBlock({ entryIdx, compact, dense, editing, still, preview, onToggle, onToggleSide, onField, onAddSet, onRemoveSet, onAddWarmup, onRemoveSetAt, onCopySetAt, onStartTimed, onPairPrev, onPairNext, onSetRowRef, onProgressionSettings, onRest, onNoProg, routineUpdate, onSwap, onMoveUp, onMoveDown, canMoveUp, canMoveDown, onRemoveExercise, busy }) {
   const S = useStore(s => s.S)
   const update = useStore(s => s.update)
   const working = useUI(s => s.work)
@@ -112,6 +135,21 @@ function ExerciseBlock({ entryIdx, compact, dense, editing, onToggle, onToggleSi
   const setFlash = useUI(s => (s.setFlash?.idx === entryIdx ? s.setFlash : null))
   const optsId = useId()
   const entry = S.active.entries[entryIdx]
+  const [expandedEntry, setExpandedEntry] = useState(null)
+  const mediaKey = `${entryIdx}:${entry.id}`
+  const expanded = expandedEntry === mediaKey
+  const mediaButton = useRef(null)
+  const mediaScroll = useRef(null)
+  const toggleMedia = () => {
+    mediaScroll.current = window.scrollY
+    setExpandedEntry(expanded ? null : mediaKey)
+  }
+  useLayoutEffect(() => {
+    if (mediaScroll.current == null) return
+    window.scrollTo({ top: mediaScroll.current, behavior: 'instant' })
+    mediaButton.current?.focus({ preventScroll: true })
+    mediaScroll.current = null
+  }, [expanded])
   // Drops/bursts mutate the row in place — same card, not a new set with its own long rest.
   // A planned exercise (see the exercise's "Intensifier" config) arrives with these already
   // filled in by applyIntensifierPlan; these only add/edit/remove entries live from here on.
@@ -194,16 +232,8 @@ function ExerciseBlock({ entryIdx, compact, dense, editing, onToggle, onToggleSi
   // Only worth surfacing while there is still work left: once the exercise is finished, a note
   // telling you what to do in it is behind you, and the block is already long.
   const pinnedNote = entry.sets.some(s => !s.done) ? pinnedNoteFor(S, entry.id) : null
-  // The number is the heaviest logged set, or the working weight you kept.
-  // On an assistance machine the best is the least help, and a 0 on either side means "nothing
-  // logged" rather than a record (issue #232).
-  // Read in the meaning this session logs a dumbbell weight in (lib/dumbbells.js), so a past
-  // "40 total" is not a record a "22 each" set has to beat.
+  const hint = !dense && !editing && !preview && progressionHint(S, entry)
   const meaning = entryDbLoad(entry)
-  const bestHist = bestWeightFor(H, entry.id, meaning)
-  const bestKept = (H.exWeights[entry.id] || {}).w || 0
-  const best = cardio ? 0
-    : bestHist > 0 && bestKept > 0 ? betterWeight(entry.id, bestHist, bestKept) : Math.max(bestHist, bestKept)
   // What the progression policy decided for this session, and why (issue #17). Computed when
   // the session was built so the reason matches the numbers already in the rows.
   const plan = entry.plan
@@ -262,6 +292,8 @@ function ExerciseBlock({ entryIdx, compact, dense, editing, onToggle, onToggleSi
   // Zero added weight must stay editable: a bodyweight set can become weighted
   // later, or return to zero without losing its load control (issue #460).
   const cfg = { ...(entry.target || {}), id: entry.id }
+  const primaryMuscles = Object.entries(musclesOf(ex))
+    .filter(([, weight]) => weight === 1).map(([muscle]) => t(MUSCLE_NAME[muscle]))
   const bw = !cardio && isBw(cfg)
   // A unilateral exercise logs each side on its own (issue #60): work rows render as an L and an
   // R sub-row, each with its own weight/reps/effort and done tick. Warm-ups stay single.
@@ -627,12 +659,24 @@ function ExerciseBlock({ entryIdx, compact, dense, editing, onToggle, onToggleSi
     </SwipeRow>
   }
   return <>
-    {/* Animations set to Small: a thumbnail beside the name instead of a strip above it, so the
-        first set is on screen without scrolling; a tap brings the full animation back. */}
     {!dense && !thumb && <Media ex={ex} key={entry.id} compact={compact} minimizable />}
+    {thumb && expanded && <div className="workout-media-expanded">
+      <Media ex={ex} key={entry.id} />
+      <button ref={mediaButton} type="button" className="workout-media-collapse" aria-expanded={true}
+        onClick={toggleMedia}><Icon name="minimize" />{t('Shrink')}</button>
+    </div>}
     <div className="row between exhd" style={{ marginBottom: 6 }}>
-      {thumb && <WorkoutThumb ex={ex} onExpand={() => update(s => { s.gifSize = 'full' })} />}
-      <div style={{ flex: 1, minWidth: 0, fontSize: (compact || dense) ? 17 : 20, fontWeight: 600, letterSpacing: '-.02em', lineHeight: 1.2 }} className={exerciseNameClass(ex)}>{exerciseNameFor(ex)}</div>
+      {thumb && !expanded && <WorkoutThumb ex={ex} key={entry.id} onExpand={toggleMedia} buttonRef={mediaButton} still={still} />}
+      <div className="exhd-text">
+        <div style={{ fontSize: (compact || dense) ? 17 : 20 }} className={exerciseNameClass(ex)}>{exerciseNameFor(ex)}</div>
+        {!dense && <div className="exhd-meta">{[
+          !cardio && ex.tg !== 'cardiovascular system' && primaryMuscles.length
+            ? primaryMuscles.join(', ')
+            : t(MUSCLE_NAME[ex.tg] || ex.tg || ex.bp || ''),
+          ex.eq && <span className="exhd-equipment">{t(ex.eq)}</span>,
+          t('Exercise {0} of {1}', entryIdx + 1, S.active.entries.length),
+        ].filter(Boolean).map((text, i) => <Fragment key={i}>{i > 0 && ' · '}{text}</Fragment>)}</div>}
+      </div>
       <div className="row" style={{ gap: 2, flex: 'none' }}>
         {entry.note && <button className="iconbtn" aria-label={t('Note')} title={t('Note')} style={{ color: 'var(--acc)' }}
           onClick={() => exerciseNoteSheet(entryIdx)}><Icon name="note" /></button>}
@@ -655,22 +699,20 @@ function ExerciseBlock({ entryIdx, compact, dense, editing, onToggle, onToggleSi
     {/* compact view drops everything from here to the sets card — it is all still on the ⋯ menu
         (note, details, history, bar weight, progression) or is display-only (tags, "last time"). */}
     {!dense && <>
-    <div className="row" style={{ gap: 6, flexWrap: 'wrap', marginBottom: 8 }}>
+    {(cardio || isPerSide(cfg)) && <div className="row" style={{ gap: 6, flexWrap: 'wrap', marginBottom: 8 }}>
       {cardio && <span className="tag acc"><Icon name="figureRun" />{t('Cardio')}</span>}
       {/* A unilateral exercise is logged per side directly (the L/R rows below for reps, a
           "Left"/"Right" tag on each doubled row for a timed hold), so the old "{n} per side"
           chip — which halved the combined total for display — is gone: the split is no longer
           derived, it is what you enter. The tag only flags that this is per-side. */}
       {!cardio && isPerSide(cfg) && <span className="tag acc nocap"><Icon name="sides" />{t('Per side')}</span>}
-      {(ex.tg || ex.bp) && <span className="tag">{t(MUSCLE_NAME[ex.tg] || ex.tg || ex.bp)}</span>}
-      {ex.eq && <span className="tag">{t(ex.eq)}</span>}
-      {best > 0 && <span className="tag nocap">{t('Best:')} {fmtNum(best)} {S.unit}</span>}
-    </div>
+    </div>}
+    {hint && <ProgressionNote hint={hint} unit={S.unit} />}
     {/* Three notes can apply to one exercise and they are not interchangeable, so each keeps its
         own line and its own icon: the plan's instruction (cfg.note, from the routine), the
         standing fact about the movement (exNotes), and the message you pinned to yourself last
         session. Today's own note is edited through the button in the header and shown last. */}
-    {cfg.note && <div className="exnote">{cfg.note}</div>}
+    {cfg.note && <div className="exnote coach-note"><strong className="coach-note-label">{t('Coach note')}</strong>{cfg.note}</div>}
     {standingNote && <div className="exnote"><Icon name="info" style={{ fontSize: 13, marginInlineEnd: 5, verticalAlign: '-2px' }} />{standingNote}</div>}
     {pinnedNote && <div className="exnote" style={{ color: 'var(--yellow)' }}>
       <Icon name="pin" style={{ fontSize: 13, marginInlineEnd: 5, verticalAlign: '-2px' }} />
@@ -1953,7 +1995,7 @@ function ActiveWorkout() {
             {isCollapsed ? <button type="button" className="wl-summary" aria-expanded="false" title={t('Show the sets')}
               onClick={() => setUnitOpen(u.join('-'), true)}>
               {u.map(idx => <span key={idx} className="row between" style={{ gap: 8 }}>
-                <span style={{ fontWeight: 600, textTransform: 'capitalize' }}>{exerciseNameFor(exOr(A.entries[idx].id))}</span>
+                <span style={{ fontWeight: 600 }} className={exerciseNameClass(exOr(A.entries[idx].id))}>{exerciseNameFor(exOr(A.entries[idx].id))}</span>
                 <span className="tag acc nocap"><Icon name="check" />{t('{0} sets', A.entries[idx].sets.length)}</span>
               </span>)}
             </button> : multi ? (
@@ -1966,13 +2008,13 @@ function ActiveWorkout() {
                   const entry = A.entries[idx]
                   return <div key={idx} ref={el => bindExRef(entry, el)} className="ss-ex" data-exidx={idx}>
                     {k > 0 && <div className="ss-amp">+</div>}
-                    <ExerciseBlock entryIdx={idx} compact dense={dense} onSetRowRef={(setIdx, el) => bindSetRef(entry, setIdx, el)}
+                    <ExerciseBlock entryIdx={idx} compact dense={dense} still onSetRowRef={(setIdx, el) => bindSetRef(entry, setIdx, el)}
                       {...blockProps(idx)} />
                   </div>
                 })}
               </div>
             ) : (
-              <ExerciseBlock entryIdx={u[0]} dense={dense}
+              <ExerciseBlock entryIdx={u[0]} dense={dense} still
                 onPairPrev={u[0] > 0 ? () => pairAt(u[0] - 1, u[0]) : null}
                 onPairNext={u[0] < A.entries.length - 1 ? () => pairAt(u[0], u[0] + 1) : null}
                 {...blockProps(u[0])} />
@@ -2004,10 +2046,10 @@ function ActiveWorkout() {
               </div>
               {adjacent.map((idx, k) => <div key={idx} className="ss-ex" data-exidx={idx}>
                 {k > 0 && <div className="ss-amp">+</div>}
-                <ExerciseBlock entryIdx={idx} compact {...blockProps(idx)} />
+                <ExerciseBlock entryIdx={idx} compact still preview {...blockProps(idx)} />
               </div>)}
             </div>
-          ) : <ExerciseBlock entryIdx={adjacent[0]}
+          ) : <ExerciseBlock entryIdx={adjacent[0]} still preview
             onPairPrev={adjacent[0] > 0 ? () => pairAt(adjacent[0] - 1, adjacent[0]) : null}
             onPairNext={adjacent[0] < A.entries.length - 1 ? () => pairAt(adjacent[0], adjacent[0] + 1) : null}
             {...blockProps(adjacent[0])} />

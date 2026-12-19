@@ -3,15 +3,16 @@ import { useNavigate } from 'react-router-dom'
 import { useStore } from '../store/useStore.js'
 import { EXIDX, matchExercise, betterWeight, isAssisted } from '../lib/exercises.js'
 import { lastBW, streakWeeks, setLabel, modeOf, effortOf, entriesForExercise, metricEntriesForExercise, metricModeForEntry, bestWeightForEntry, completedRepsOf, workoutDay, workoutAt } from '../lib/history.js'
-import { fmtNum, fmtDate, fmtVol, todayISO, isoOf, weekKey, weekStartOf, exerciseNameText } from '../lib/format.js'
+import { fmtNum, fmtDate, fmtVol, todayISO, DAYN, exerciseNameText } from '../lib/format.js'
 import { speedUnitOf, speedLabel, toSpeed } from '../lib/speed.js'
-import { t, exerciseNameFor, exerciseNameClass, getLang } from '../lib/i18n.js'
+import { t, exerciseNameFor, exerciseNameClass, getLang, dateLocale } from '../lib/i18n.js'
 import { bwSheet, goalSheet, calendarSheet, dayOverrideSheet, workoutDetailSheet, exerciseHistorySheet, WorkoutRow, bwDeltaColor, weighInsSheet } from '../sheets.jsx'
 import LineChart from '../components/LineChart.jsx'
 import Heatmap from '../components/Heatmap.jsx'
 import Icon from '../components/Icon.jsx'
 import BodyMap, { BodyMapLegend } from '../components/BodyMap.jsx'
 import { loadOfWeeklyPlan, loadOfWorkouts, muscleBalanceWindow, rankOf, MUSCLES, MUSCLE_NAME, musclesOf } from '../lib/muscles.js'
+import { queueOf } from '../lib/queue.js'
 import { fatigueOf, strengthOf, STRENGTH_FLOOR, LB_TO_KG } from '../lib/recovery.js'
 import { strengthExerciseRowsForMuscle } from '../lib/strength-exercises.js'
 import { fatigueStateOf } from '../lib/recovery-view.js'
@@ -26,7 +27,7 @@ import {
 import { anchorsByWorkout, resolveSetRir } from '../lib/recovery.js'
 import { Button, Segmented, SelectRow } from '../components/ui.jsx'
 import { tappable } from '../lib/use-sheet-keyboard.js'
-import { isWarmupRow } from '../lib/workout-model.js'
+import { hasCompletedWork, isWarmupRow } from '../lib/workout-model.js'
 
 // Set 1 to 5 on the per-set chart — system colours, so each line keeps its hue in dark mode.
 const SET_COLORS = ['var(--blue)', 'var(--green)', 'var(--orange)', 'var(--purple)', 'var(--pink)']
@@ -122,13 +123,93 @@ function profileBodyweightKg(S) {
   return S.unit === 'lb' ? last.w * LB_TO_KG : last.w
 }
 
+const LEG_MUSCLES = ['quadriceps', 'hamstring', 'calves', 'gluteal', 'adductors']
+const VOLUME_MUSCLES = MUSCLES.filter(muscle => !['serratus', 'tibialis', 'hip-flexors', 'lower-back'].includes(muscle))
+
+function focusesOnLegs(exercise) {
+  const weights = musclesOf(exercise)
+  const max = Math.max(0, ...Object.values(weights))
+  return max > 0 && LEG_MUSCLES.some(muscle => weights[muscle] === max)
+}
+
+function missedLegDays(S, workouts) {
+  const custom = new Map((S.customEx || []).map(exercise => [exercise.id, exercise]))
+  const floating = new Set(queueOf(S) ? S.queue.ids : [])
+  const legRoutines = new Set((S.routines || [])
+    .filter(routine => !floating.has(routine.id) && (routine.ex || [])
+      .some(entry => focusesOnLegs(custom.get(entry.id) || EXIDX[entry.id] || entry)))
+    .map(routine => routine.id))
+  const days = DAYN.filter((_, day) => [].concat(S.week?.[day] || []).some(id => legRoutines.has(id)))
+  if (!days.length) return []
+
+  const logged = workouts.some(workout =>
+    [].concat(workout.routineIds || [], workout.routineId || []).some(id => legRoutines.has(id))
+    || (workout.entries || []).some(entry =>
+      (entry.sets || []).some(set => hasCompletedWork(set) && !isWarmupRow(set))
+      && focusesOnLegs(entry.exercise || (entry.muscleSnapshot ? entry : EXIDX[entry.id] || entry))))
+  return logged ? [] : days
+}
+
+function MuscleVolume({ S, now, win, setWin, hard, setHard }) {
+  const workouts = muscleBalanceWindow(S.workouts, win, now)
+  const rated = workouts.some(w => w.entries.some(e => e.sets.some(s => hasCompletedWork(s) && !isWarmupRow(s) && isHardSet(s))))
+  const hardOnly = hard && rated
+  const load = loadOfWorkouts(workouts, hardOnly ? isHardSet : null)
+  const { worked, missed } = rankOf(load)
+  const max = load[worked[0]] || 0
+  const isWeak = muscle => (load[muscle] || 0) + 1e-9 < max * 0.15
+  const weakLegs = LEG_MUSCLES.filter(isWeak)
+  const groupLegs = weakLegs.length >= 3
+  const otherWeak = VOLUME_MUSCLES.filter(muscle => isWeak(muscle)
+    && (!groupLegs || !LEG_MUSCLES.includes(muscle)))
+  const lang = getLang()
+  const locale = dateLocale()
+  const list = (names, lowercase) => new Intl.ListFormat(locale).format(names.map(name =>
+    lowercase ? t(name).toLocaleLowerCase(locale) : t(name)))
+  const muscleList = muscles => list(muscles.map(muscle => MUSCLE_NAME[muscle]), lang === 'es' || lang === 'en')
+  const period = win ? t('In the last {0} days', fmtNum(win)) : t('Across your history')
+  const plannedDays = groupLegs && !hardOnly ? missedLegDays(S, workouts) : []
+
+  return <div className="stats-muscle-volume">
+    <div className="row between stats-muscle-heading">
+      <h2>{t('Muscles worked')}</h2>
+      {rated && <Button size="sm" icon="gauge" aria-pressed={hardOnly}
+        onClick={() => setHard(!hardOnly)}>{hardOnly ? t('Hard') : t('by sets worked')}</Button>}
+    </div>
+    <Segmented className="seg-range stats-muscle-range" value={win} onChange={setWin}
+      options={[{ value: 30, label: t('30 days') }, { value: 90, label: t('90 days') }, { value: 0, label: t('All') }]} />
+    {!workouts.length ? <div className="stats-muscle-empty">
+      <div className="muted small">{win === 30 ? t('No workouts in the last 30 days.') : t('No workouts in this period yet.')}</div>
+      {win === 30 && <Button variant="tinted" onClick={() => setWin(90)}>{t('90 days')}</Button>}
+    </div> : <>
+      <div role="img" aria-label={t('Muscle map')}>
+        <BodyMap className="stats-muscle-map" load={load} body={S.body} />
+      </div>
+      <BodyMapLegend />
+      {!hardOnly && (groupLegs || otherWeak.length > 0) && <div className="stats-muscle-insight">
+        <Icon name="info" />
+        <div>
+          {groupLegs
+            ? t('{0}, you barely trained legs: {1}.', period, muscleList(weakLegs))
+            : t('{0}, your least trained muscles were: {1}.', period, muscleList(otherWeak))}
+          {groupLegs && otherWeak.length > 0 && <> {t('In the upper body, your least trained muscles were: {0}.', muscleList(otherWeak))}</>}
+          {plannedDays.length > 0 && <div className="stats-muscle-plan-note">{t('Your plan has leg training on {0}; none was logged in this period.', list(plannedDays, lang === 'es'))}</div>}
+        </div>
+      </div>}
+      {max > 0 ? [...worked, ...missed].filter(muscle => VOLUME_MUSCLES.includes(muscle)).map(muscle => <div key={muscle} className="mrow" data-muscle-volume={muscle}>
+        <span className="nm">{t(MUSCLE_NAME[muscle])}</span>
+        <span className="bar"><i style={{ width: Math.round((load[muscle] || 0) / max * 100) + '%' }} /></span>
+        <span className={isWeak(muscle) ? 'v stats-muscle-weak' : 'v'}>{t('{0} sets', fmtNum(load[muscle] || 0))}</span>
+      </div>) : <div className="muted small">{t('No muscle volume in this period.')}</div>}
+    </>}
+  </div>
+}
+
 function MuscleBalance({ S }) {
   const [view, setView] = useState('balance')
-  const [win, setWin] = useState(7)
-  const [weekOffset, setWeekOffset] = useState(0)
-  const [hard, setHard] = useState(false)
   const [sel, setSel] = useState(null)
-  const [weeklyExpanded, setWeeklyExpanded] = useState(false)
+  const [volumeRange, setVolumeRange] = useState(30)
+  const [hard, setHard] = useState(false)
   const now = useNow()
   const lang = getLang()
   const workouts = S.workouts
@@ -143,113 +224,15 @@ function MuscleBalance({ S }) {
     return t('Weeks since training: {0}', weeks)
   }
   const toggleSel = m => setSel(s => (s === m ? null : m))
-  const ws = weekStartOf(S)
-  const currentWeek = weekKey(todayISO(), ws)
-  const selectedWeekDate = new Date(currentWeek + 'T12:00:00')
-  selectedWeekDate.setDate(selectedWeekDate.getDate() + weekOffset * 7)
-  const selectedWeek = isoOf(selectedWeekDate)
-  const weekly = win === 7
-  const inWin = weekly
-    ? S.workouts.filter(workout => workoutDay(workout) && weekKey(workoutDay(workout), ws) === selectedWeek)
-    : muscleBalanceWindow(S.workouts, win, now, todayISO(), ws)
-  // Counting only the sets taken near failure turns the map from "where did the volume go"
-  // into "where did the stimulus go" — a muscle can lead on sets and still never be trained
-  // hard. Offered only when the window holds ratings at all, since with none the hard map
-  // would just be empty and read as "you trained nothing".
-  const rated = inWin.some(w => w.entries.some(e => e.sets.some(s => s.done && isHardSet(s))))
-  const on = !weekly && hard && rated
-  const load = loadOfWorkouts(inWin, on ? isHardSet : null)
-  const planned = weekly && weekOffset === 0 ? loadOfWeeklyPlan(S) : {}
-  const comparisonMuscles = MUSCLES
-    .filter(muscle => (planned[muscle] || 0) > 0 || (load[muscle] || 0) > 0)
-    .sort((a, b) => (load[b] || 0) - (load[a] || 0) || (planned[b] || 0) - (planned[a] || 0) || MUSCLES.indexOf(a) - MUSCLES.indexOf(b))
   const volWin = S.workouts.filter(w => workoutAt(w) > now - 90 * 86400000)
   const vol90 = loadOfWorkouts(volWin, null)
-  const { worked, missed } = rankOf(load)
   const { worked: strengthOrder } = rankOf(strength)
   const detrained = strengthOrder.filter(slug => strength[slug] < 1)
-  const top = worked.slice(0, 4)
-  const completedMuscles = weekly && weeklyExpanded ? worked : top
-  const max = worked.length ? load[worked[0]] : 0
-  const sets = m => fmtNum(Math.round((load[m] || 0) * 10) / 10)
-  const visibleComparisonMuscles = sel ? [sel] : weeklyExpanded ? comparisonMuscles : comparisonMuscles.slice(0, 4)
-  const comparisonRows = visibleComparisonMuscles.map(muscle => {
-    const completed = Math.round((load[muscle] || 0) * 10) / 10
-    const target = Math.round((planned[muscle] || 0) * 10) / 10
-    const percentage = target > 0 ? Math.round(completed / target * 100) : null
-    const fill = target > 0 ? Math.round(Math.min(completed / target, 1) * 100) : completed > 0 ? 100 : 0
-    const completedSets = t('{0} sets', fmtNum(completed))
-    const plannedSets = t('{0} sets', fmtNum(target))
-    return <div className="mrow" data-muscle-volume={muscle} key={muscle}>
-      <span className="nm">{sel === muscle ? <b>{t(MUSCLE_NAME[muscle])}</b> : t(MUSCLE_NAME[muscle])}</span>
-      <span className="bar"><i style={{ width: fill + '%' }} /></span>
-      <span className="v" style={{ textAlign: 'end' }}
-        aria-label={`${t('Completed')} ${completedSets} · ${t('Planned')} ${plannedSets}`}>
-        {fmtNum(completed)}/{fmtNum(target)}{percentage == null ? '' : ` · ${percentage}%`}
-      </span>
-    </div>
-  })
-  const completionSummary = <>
-    {missed.length > 0 && <>
-      <h4 className="sec" style={{ marginTop: 12 }}>{on ? t('No hard sets in this period') : t('Not trained in this period')}</h4>
-      <div className="mchips">{missed.map(m => <span key={m} className="mchip miss">{t(MUSCLE_NAME[m])}</span>)}</div>
-    </>}
-    {!missed.length && worked.length > 0 &&
-      <div className="muted small" style={{ marginTop: 10 }}>{on
-        ? t('Every muscle group got at least one hard set in this period.')
-        : t('Every muscle group got some work in this period.')}</div>}
-  </>
-  const weeklyToggle = rowCount => weekly && !sel && rowCount > 4 && <>
-    <div style={{ height: 8 }} />
-    <Button className="weekly-volume-toggle" trailingIcon="chevronDown" aria-expanded={weeklyExpanded}
-      onClick={() => setWeeklyExpanded(expanded => !expanded)}>
-      {t(weeklyExpanded ? 'Show less' : 'Show more')}
-    </Button>
-  </>
-  const completedRows = <>
-    {sel && <div className="mrow" data-muscle-volume={sel} style={{ borderTop: 'var(--hair) solid var(--sep)', marginTop: 4, paddingTop: 10 }}>
-      <span className="nm"><b>{t(MUSCLE_NAME[sel])}</b></span>
-      <span className="v">{sets(sel) ? t('{0} sets', sets(sel)) : on ? t('no hard sets') : t('not trained')}</span>
-    </div>}
-    {!sel && completedMuscles.map(m => <div key={m} className="mrow" data-muscle-volume={m}>
-      <span className="nm">{t(MUSCLE_NAME[m])}</span>
-      <span className="bar"><i style={{ width: Math.round(load[m] / max * 100) + '%', background: on ? 'var(--yellow)' : undefined }} /></span>
-      <span className="v">{t('{0} sets', sets(m))}</span>
-    </div>)}
-    {weeklyToggle(worked.length)}
-    {completionSummary}
-  </>
 
   return <div className="card">
     <Segmented className="seg-range" value={view} onChange={setView}
-      options={[{ value: 'balance', label: t('Muscle balance') }, { value: 'fatigue', label: t('Fatigue') }, { value: 'strength', label: t('Strength') }]} />
-    {view === 'balance' ? <>
-      <div className="row between" style={{ marginBottom: 8 }}>
-        <h2 style={{ margin: 0 }}>{t('Muscle balance')} <span className="dim" style={{ textTransform: 'none', letterSpacing: 0 }}>· {on ? t('by hard sets') : t('by sets worked')}</span></h2>
-        {!weekly && rated && <Button size="sm" icon="gauge" style={on ? { color: 'var(--yellow)' } : undefined}
-          onClick={() => { setHard(h => !h); setSel(null) }}>{on ? t('Hard') : t('All')}</Button>}
-      </div>
-      <Segmented className="seg-range" value={win} onChange={v => { setWin(v); setSel(null); setWeeklyExpanded(false) }}
-        options={[{ value: 7, label: t('Week') }, { value: 30, label: '30d' }, { value: 90, label: '90d' }, { value: 0, label: t('All') }]} />
-      {weekly ? <div data-weekly-volume-comparison data-week={selectedWeek}>
-        <div className="row between" style={{ margin: '10px 0 6px' }}>
-          <button className="iconbtn sm" aria-label={t('Previous week')} onClick={() => { setWeekOffset(offset => offset - 1); setSel(null); setWeeklyExpanded(false) }}><Icon name="chevronLeft" /></button>
-          <span className="small" style={{ fontWeight: 600 }}>{t('Week of {0}', fmtDate(selectedWeek))}</span>
-          <button className="iconbtn sm" aria-label={t('Next week')} disabled={weekOffset === 0}
-            onClick={() => { setWeekOffset(offset => Math.min(0, offset + 1)); setSel(null); setWeeklyExpanded(false) }}><Icon name="chevronRight" /></button>
-        </div>
-        <BodyMap className="tappable" load={load} body={S.body} selected={sel} onMuscle={toggleSel} />
-        <BodyMapLegend />
-        {weekOffset === 0
-          ? comparisonRows.length ? <>{comparisonRows}{weeklyToggle(comparisonMuscles.length)}{completionSummary}</> : <div className="muted small">{t('No workouts in this period yet.')}</div>
-          : inWin.length ? completedRows : <div className="muted small">{t('No workouts in this period yet.')}</div>}
-      </div> : inWin.length ? <>
-        <BodyMap className="tappable" load={load} body={S.body} selected={sel}
-          onMuscle={toggleSel} />
-        <BodyMapLegend />
-        {completedRows}
-      </> : <div className="muted small">{t('No workouts in this period yet.')}</div>}
-    </> : view === 'fatigue' ? <>
+      options={[{ value: 'balance', label: t('Muscles worked') }, { value: 'fatigue', label: t('Fatigue') }, { value: 'strength', label: t('Strength') }]} />
+    {view === 'balance' ? <MuscleVolume S={S} now={now} win={volumeRange} setWin={setVolumeRange} hard={hard} setHard={setHard} /> : view === 'fatigue' ? <>
       <h2>{t('Fatigue')}</h2>
       <BodyMap className="tappable hm-fatigue" load={fatigue} thresholds={FATIGUE_LEVELS} body={S.body} selected={sel} onMuscle={toggleSel} />
       <FatigueLegend />
@@ -654,7 +637,7 @@ export default function Stats() {
       />
     </div>
 
-    {(workouts.length > 0 || Object.keys(loadOfWeeklyPlan(S)).length > 0) && <MuscleBalance S={S} />}
+    <MuscleBalance S={S} />
     {S.routines.length > 0 && <WeeklyPlanVolume S={S} />}
     {workouts.length > 0 && <div className="card row between" style={{ alignItems: 'center', gap: 12 }}>
       <div style={{ minWidth: 0 }}><h2 style={{ margin: 0 }}>{t('Structural balance')}</h2>

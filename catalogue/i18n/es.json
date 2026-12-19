@@ -236,7 +236,14 @@
     "name": "press de pecho paralelo en máquina"
   },
   "1030": {
-    "name": "apertura en contractora (pec deck) en máquina"
+    "name": "apertura en contractora (pec deck) en máquina",
+    "instructions": [
+      "Sentate en la contractora con la espalda apoyada en el respaldo y ajustá el asiento para que las manijas queden a la altura del pecho.",
+      "Agarrá las manijas con los codos apenas flexionados y los hombros abajo, lejos de las orejas.",
+      "Juntá los brazos al frente del pecho y apretá un instante.",
+      "Abrí despacio hasta sentir el estiramiento en el pecho, sin dejar que el peso golpee.",
+      "Clave: el movimiento sale del pecho, no de empujar con las manos; mantené los hombros atrás durante toda la serie."
+    ]
   },
   "1031": {
     "name": "extensión de cadera de pie en máquina"
@@ -320,7 +327,14 @@
     "name": "estiramiento de cuádriceps de pie"
   },
   "1060": {
-    "name": "empuje de cadera con barra"
+    "name": "empuje de cadera con barra",
+    "instructions": [
+      "Sentate en el piso con la parte alta de la espalda apoyada en un banco y la barra, con almohadilla, sobre la cadera.",
+      "Apoyá los pies separados al ancho de cadera, con las tibias casi verticales al subir, y empujá con los talones.",
+      "Subí la cadera hasta que el torso quede paralelo al piso y hacé una pausa de 1 segundo arriba apretando los glúteos.",
+      "Bajá controlado sin arquear la lumbar y repetí.",
+      "Clave: arriba, terminá el movimiento con los glúteos y no llevando la lumbar hacia atrás; mirá al frente con el mentón apenas hacia abajo."
+    ]
   },
   "1061": {
     "name": "empuje de cadera a una pierna con barra"
@@ -746,7 +760,14 @@
     ]
   },
   "1202": {
-    "name": "press pallof horizontal en polea"
+    "name": "press pallof horizontal en polea",
+    "instructions": [
+      "Poné la polea a la altura del pecho y parate de costado a la máquina, con los pies al ancho de hombros.",
+      "Sostené la manija con las dos manos contra el pecho y activá el abdomen.",
+      "Estirá los brazos al frente, sin dejar que el torso gire hacia la polea.",
+      "Aguantá un segundo, volvé al pecho y, al terminar las repeticiones, girá para trabajar el otro lado.",
+      "Clave: la clave es no rotar; si el torso se tuerce, bajá el peso."
+    ]
   },
   "1203": {
     "name": "curl de bíceps interno a un brazo en polea"
@@ -848,7 +869,14 @@
     "name": "remo sentado en polea (barra curva)"
   },
   "1241": {
-    "name": "bird dog"
+    "name": "bird dog",
+    "instructions": [
+      "Ponete en cuatro apoyos, con las manos debajo de los hombros y las rodillas debajo de la cadera.",
+      "Estirá un brazo hacia adelante y la pierna contraria hacia atrás, hasta la altura del torso.",
+      "Mantené la cadera nivelada y la espalda plana un instante.",
+      "Volvé despacio y alterná de lado.",
+      "Clave: movete lento y sin arquear la lumbar; imaginá un vaso de agua apoyado en la espalda baja."
+    ]
   },
   "1242": {
     "name": "abdominal (en bosu)"
@@ -2919,7 +2947,14 @@
     "name": "giro sentado en máquina"
   },
   "1454": {
-    "name": "press de hombros sentado en máquina"
+    "name": "press de hombros sentado en máquina",
+    "instructions": [
+      "Ajustá el asiento para que las manijas arranquen a la altura de los hombros y apoyá la espalda en el respaldo.",
+      "Agarrá las manijas y activá el abdomen.",
+      "Empujá hacia arriba hasta casi estirar los brazos, sin bloquear los codos.",
+      "Bajá despacio hasta la altura de los hombros y repetí.",
+      "Clave: no encojas los hombros al subir ni despegues la espalda del respaldo."
+    ]
   },
   "1455": {
     "name": "press de pecho en máquina v. 2"
@@ -3062,7 +3097,14 @@
     "name": "plancha lateral (pierna flexionada)"
   },
   "1470": {
-    "name": "plancha lateral"
+    "name": "plancha lateral",
+    "instructions": [
+      "Acostate de costado con el antebrazo apoyado y el codo debajo del hombro.",
+      "Estirá las piernas y apoyá un pie sobre el otro, o uno adelante del otro si necesitás más equilibrio.",
+      "Levantá la cadera hasta formar una línea recta de la cabeza a los pies.",
+      "Sostené el tiempo indicado con el abdomen firme y cambiá de lado.",
+      "Clave: no dejes caer la cadera ni la lleves hacia adelante; respirá parejo mientras sostenés."
+    ]
   },
   "1471": {
     "name": "gusano (inchworm)",
@@ -5414,7 +5456,14 @@
     "name": "estiramiento en suspensión en máquina de polea en supinación"
   },
   "1820": {
-    "name": "estiramiento de brazos en banco predicador con barra EZ"
+    "name": "estiramiento de brazos en banco predicador con barra EZ",
+    "instructions": [
+      "Sentate en el banco predicador y apoyá la parte de atrás de los brazos en el almohadón, con una barra EZ liviana en las manos.",
+      "Dejá bajar la barra despacio hasta estirar los brazos por completo.",
+      "Sostené 20–30 segundos sin rebotar.",
+      "Soltá suave. Si lo hacés de a un brazo, cambiá de lado.",
+      "Clave: usá poco peso y respirá lento; el estiramiento tiene que sentirse, nunca doler."
+    ]
   },
   "1821": {
     "name": "estiramiento de antebrazo con extensión de codo y supinación y pronación"
@@ -6487,7 +6536,14 @@
     "name": "sentadilla búlgara con mancuernas"
   },
   "2291": {
-    "name": "jalón al pecho con agarre abierto en polea"
+    "name": "jalón al pecho con agarre abierto en polea",
+    "instructions": [
+      "Sentate en el jalón y trabá los muslos debajo de los apoyos.",
+      "Agarrá la barra con agarre abierto, más ancho que los hombros, y las palmas hacia adelante.",
+      "Incliná apenas el torso hacia atrás y bajá la barra hasta la parte alta del pecho, llevando los codos hacia abajo.",
+      "Subí la barra controlado hasta estirar los brazos.",
+      "Clave: llevá los codos hacia abajo y juntá las escápulas, sin balancear el torso."
+    ]
   },
   "2292": {
     "name": "elevación de deltoide posterior con mancuernas",
@@ -7203,7 +7259,14 @@
     "name": "curl martillo con mancuernas v. 3"
   },
   "2487": {
-    "name": "apertura posterior con mancuernas"
+    "name": "apertura posterior con mancuernas",
+    "instructions": [
+      "Con una mancuerna liviana en cada mano, flexioná la cadera hacia adelante con la espalda recta. Para cuidar la lumbar, podés hacerlo sentado inclinado o con el pecho apoyado en un banco inclinado.",
+      "Dejá los brazos colgando debajo del pecho, con los codos apenas flexionados.",
+      "Abrí los brazos hacia los costados hasta la altura de los hombros.",
+      "Bajá despacio a la posición inicial.",
+      "Clave: pensá en abrir los brazos, no en levantar peso; cuello neutro y sin impulso."
+    ]
   },
   "2500": {
     "name": "apertura posterior inclinada con mancuernas"
@@ -7998,7 +8061,14 @@
     "name": "tirón alto con trineo"
   },
   "2910": {
-    "name": "acarreo de maleta con mancuerna"
+    "name": "acarreo de maleta con mancuerna",
+    "instructions": [
+      "Levantá una mancuerna pesada con la espalda derecha y sostenela al costado del cuerpo, como una valija.",
+      "Parate alto, con los hombros nivelados y el abdomen firme.",
+      "Caminá 20–30 m con pasos parejos, sin inclinarte hacia el peso ni hacia el otro lado.",
+      "Apoyá la mancuerna con cuidado, cambiala de mano y repetí.",
+      "Clave: el torso queda derecho todo el recorrido; si te inclinás, bajá el peso."
+    ]
   },
   "2911": {
     "name": "acarreo alto y bajo con mancuernas"
@@ -8133,7 +8203,14 @@
     "name": "sentadilla dividida con pie delantero elevado y mancuernas"
   },
   "2960": {
-    "name": "sentadilla dividida con mancuernas"
+    "name": "sentadilla dividida con mancuernas",
+    "instructions": [
+      "Con una mancuerna en cada mano, dá un paso largo: un pie adelante y el otro atrás, apoyado en la punta.",
+      "Mantené el torso erguido y bajá flexionando las dos rodillas hasta que la de atrás casi toque el piso.",
+      "Empujá con el talón de adelante para volver a subir.",
+      "Terminá las repeticiones de ese lado y cambiá de pierna.",
+      "Clave: la rodilla de adelante sigue la línea del pie; bajá controlado. Si molesta la lumbar, bajá el peso."
+    ]
   },
   "2961": {
     "name": "remo con flexión desde plancha"
@@ -14013,7 +14090,14 @@
     "name": "pecho afuera con manos atrás (sostener)"
   },
   "4948": {
-    "name": "jalón dorsal a un brazo de rodillas en polea"
+    "name": "jalón dorsal a un brazo de rodillas en polea",
+    "instructions": [
+      "Poné la polea arriba y arrodillate frente a la máquina.",
+      "Agarrá la manija con una mano y sentate alto, con el pecho arriba.",
+      "Bajá la manija hacia el hombro, llevando el codo hacia abajo y atrás.",
+      "Dejá subir el brazo despacio hasta estirarlo. Al terminar las repeticiones, cambiá de brazo.",
+      "Clave: no gires el torso para tirar; el abdomen firme evita que el cuerpo rote."
+    ]
   },
   "4949": {
     "name": "zancada frontal con peso corporal (bisagra de cadera)"
@@ -15091,7 +15175,14 @@
     "name": "hollow rock"
   },
   "5656": {
-    "name": "face pull de pie en polea (con cuerda)"
+    "name": "face pull de pie en polea (con cuerda)",
+    "instructions": [
+      "Poné la polea a la altura de la cara o un poco más arriba, con la soga.",
+      "Agarrá la soga con las dos manos, palmas enfrentadas, y dá un paso atrás.",
+      "Tirá hacia la cara separando las puntas de la soga, con los codos arriba y abiertos.",
+      "Volvé despacio hasta estirar los brazos.",
+      "Clave: liviano y sin balancearte; al final del tirón, juntá las escápulas."
+    ]
   },
   "5657": {
     "name": "flexión lateral en polea v. 2"
@@ -16819,7 +16910,14 @@
     "name": "zancada hacia atrás ipsilateral con kettlebell"
   },
   "7583": {
-    "name": "jalón al pecho con agarre neutro en polea"
+    "name": "jalón al pecho con agarre neutro en polea",
+    "instructions": [
+      "Sentate en el jalón, trabá los muslos debajo de los apoyos y agarrá el agarre neutro (palmas enfrentadas).",
+      "Incliná apenas el torso hacia atrás y activá el abdomen.",
+      "Bajá el agarre hasta la parte alta del pecho, llevando los codos hacia las costillas.",
+      "Dejá subir el agarre despacio hasta estirar los brazos.",
+      "Clave: sacá pecho al bajar y juntá las escápulas abajo, sin tirar con impulso."
+    ]
   },
   "7584": {
     "name": "corte antirrotación alto a bajo de rodillas en polea"
@@ -20383,7 +20481,14 @@
     "name": "giro acostado con rodillas flexionadas (en balón de estabilidad)"
   },
   "0133": {
-    "name": "plancha lateral con rodilla flexionada"
+    "name": "plancha lateral con rodilla flexionada",
+    "instructions": [
+      "Acostate de costado con las rodillas flexionadas y el codo justo debajo del hombro.",
+      "Alineá cadera y rodillas, y apoyá la otra mano sobre la cadera o el muslo.",
+      "Levantá la cadera hasta que el cuerpo forme una línea recta de la rodilla a la cabeza.",
+      "Sostené el tiempo indicado sin dejar caer la cadera y bajá controlado. Después cambiá de lado.",
+      "Clave: empujá el piso con el codo y mantené la cadera arriba; respirá parejo, sin aguantar el aire."
+    ]
   },
   "0134": {
     "name": "flexión lateral con rodilla flexionada"
@@ -23518,7 +23623,14 @@
     "name": "estiramiento de cuello adelante y atrás"
   },
   "0463": {
-    "name": "plancha frontal"
+    "name": "plancha frontal",
+    "instructions": [
+      "Apoyate boca abajo sobre los antebrazos, con los codos debajo de los hombros.",
+      "Estirá las piernas y apoyate en la punta de los pies.",
+      "Levantá el cuerpo hasta formar una línea recta de la cabeza a los talones.",
+      "Apretá abdomen y glúteos, y sostené el tiempo indicado sin que la cadera se hunda ni suba.",
+      "Clave: meté un poco la pelvis (como si llevaras el ombligo hacia adentro) para cuidar la lumbar, y seguí respirando."
+    ]
   },
   "0464": {
     "name": "plancha frontal con giro",

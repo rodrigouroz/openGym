@@ -168,12 +168,13 @@ export const instrFor = ex => {
 export const instrTranslated = ex => !!(instr && ex && instr[ex.id])
 
 // A sentence or two on what the exercise is, in the current language when someone has written
-// it, otherwise in English. Empty for exercises nobody has described yet and for custom ones.
-export const descFor = ex => {
+// it, otherwise in English unless the caller opts out. Empty for exercises nobody has described.
+export const descFor = (ex, { fallback = true } = {}) => {
   if (!ex) return ''
   const own = descs && descs[ex.id]
   if (own) return own
   if (!enDescs) askDetails()
+  if (!fallback) return ''
   return (enDescs && enDescs[ex.id]) || ex.desc || ''
 }
 
@@ -206,6 +207,7 @@ export const exerciseNameFor = ex => {
   if (enOnly) return ex?.n || ''
   const translated = exerciseNames && ex && exerciseNames[ex.id]
   if (!translated) return ex?.n || ''
+  const display = baseLang(lang) === 'es' ? translated[0].toLocaleUpperCase(lang) + translated.slice(1) : translated
   // Some names (Burpee, Pilates, brand/model terms) are the established term in the target
   // language too. Repeating an identical loanword in parentheses adds noise rather than
   // context. Compared in the active language's own casing rules, not hardcoded to one —
@@ -213,8 +215,8 @@ export const exerciseNameFor = ex => {
   // (e.g. Turkish dotless i), which does not include any language shipped here today.
   return translated.toLocaleLowerCase(lang) === ex.n.toLocaleLowerCase('en')
       || !enParens
-    ? translated
-    : `${translated} (${ex.n})`
+    ? display
+    : `${display} (${ex.n})`
 }
 
 // Exercise-name packs written in the language's own casing. German capitalises its nouns and
@@ -236,7 +238,7 @@ export const CASED_NAME_LANGS = ['de']
 // Callers spread this onto the element that holds exerciseNameFor(ex)'s output, nothing else —
 // muscle and equipment labels next to it are t() strings and keep their own capitalize.
 export const exerciseNameClass = ex => (!enOnly && exerciseNames && ex && exerciseNames[ex.id]
-  && CASED_NAME_LANGS.includes(baseLang(lang)) ? '' : 'capitalize')
+  && (baseLang(lang) === 'es' || CASED_NAME_LANGS.includes(baseLang(lang))) ? '' : 'capitalize')
 
 // Search both the localized and canonical English title without changing persisted data.
 export const exerciseNameSearchText = ex => {
@@ -247,7 +249,7 @@ export const exerciseNameSearchText = ex => {
 // Called by i18n.js's setLang once the locale pack has been loaded — kept here rather than
 // exported as setLang because loading packs requires import.meta.glob, which is Vite-only.
 // `dict`, `instr` and `exerciseNames` may be null to reset to their English fallbacks.
-export function _setLangState(newLang, newDict, newInstr, newExerciseNames, showEn = true, enOnlyFlag = false) {
+export function _setLangState(newLang, newDict, newInstr, newExerciseNames, showEn = baseLang(newLang) !== 'es', enOnlyFlag = false) {
   const was = lang
   lang = LANGS[newLang] ? newLang : 'en'
   // The old language's descriptions are not this one's: English until its own have loaded.

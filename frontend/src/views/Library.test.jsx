@@ -34,7 +34,7 @@ function render() {
   act(() => root.render(<Library />))
   return host
 }
-const names = host => [...host.querySelectorAll('.item .tt')].map(el => el.textContent).slice(1)   // drop "Create your own"
+const names = host => [...host.querySelectorAll('.library-all .item:not(.ex-new) .tt')].map(el => el.textContent)
 const cssSource = readFileSync(resolve(process.cwd(), 'src/index.css'), 'utf8')
 
 beforeEach(() => {
@@ -53,9 +53,12 @@ describe('Library favourites', () => {
     const shown = names(host)
     expect(shown.slice(0, 2)).toEqual(plain.filter(n => fav.includes(n)))
     expect(shown.slice(2)).toEqual(plain.filter(n => !fav.includes(n)))
-    const rows = [...host.querySelectorAll('.item')].slice(1)
+    const rows = [...host.querySelectorAll('.library-all .item:not(.ex-new)')]
     expect(rows[0].querySelector('.fav-star')).not.toBeNull()
     expect(rows[2].querySelector('.fav-star')).toBeNull()
+    expect(host.querySelector('.library-yours h2').textContent).toBe('Yours · 2')
+    expect([...host.querySelectorAll('.library-yours .tt')].map(el => el.textContent)).toEqual([...fav].sort())
+    expect(rows[0].textContent).toContain('In your list')
   })
 
   // The Library is the one page whose header puts a text button beside the title, so it leaves the
@@ -93,16 +96,18 @@ describe('Library exercise-name casing per language', () => {
   afterEach(() => _setLangState('en', {}, null, null))
 
   for (const lang of EXERCISE_NAME_LANGS) {
-    it(`${lang}: every translated row is ${CASED_NAME_LANGS.includes(lang) ? 'left in its own casing' : 'title-cased'}`, () => {
+    const noTitleCase = lang === 'es' || CASED_NAME_LANGS.includes(lang)
+    it(`${lang}: ${noTitleCase ? 'keeps translated display casing' : 'title-cases translated rows'}`, () => {
       const pack = packs[`../exercise-names/${lang}.js`]
       _setLangState(lang, {}, null, pack)
       // Starred so they render on the first page: a partial pack may not cover the first rows.
       mocks.S.favEx = Object.keys(pack).slice(0, 3)
-      const rows = [...render().querySelectorAll('.item .tt')].slice(1)   // drop "Create your own"
+      const rows = [...render().querySelectorAll('.library-yours .tt')]
       expect(rows.length).toBeGreaterThan(0)
-      const translated = rows.filter(el => Object.values(pack).some(n => el.textContent.startsWith(n)))
+      const translated = rows.filter(el => Object.values(pack).some(n =>
+        el.textContent.startsWith(lang === 'es' ? n[0].toUpperCase() + n.slice(1) : n)))
       expect(translated.length, lang).toBeGreaterThan(0)
-      for (const el of translated) expect(el.classList.contains('capitalize'), `${lang}: ${el.textContent}`).toBe(!CASED_NAME_LANGS.includes(lang))
+      for (const el of translated) expect(el.classList.contains('capitalize'), `${lang}: ${el.textContent}`).toBe(!noTitleCase)
     })
   }
 })
@@ -161,13 +166,35 @@ describe('Library header count', () => {
   })
 })
 
-describe('Library similar exercises', () => {
+describe('Library search', () => {
   const search = (host, text) => {
     const input = host.querySelector('.search input')
     const setter = Object.getOwnPropertyDescriptor(window.HTMLInputElement.prototype, 'value').set
     act(() => { setter.call(input, text); input.dispatchEvent(new Event('input', { bubbles: true })) })
   }
   const label = host => host.querySelector('.similar-label')?.textContent || null
+
+  it('applies the equipment profile to both sections and the search count', () => {
+    const ex = EXDB.find(e => e.id === '2291')
+    mocks.S.favEx = [ex.id]
+    mocks.S.equipProfiles = [{ id: 'home', name: 'Home', equipment: ['dumbbell'] }]
+    mocks.S.activeEquipId = 'home'
+    mocks.S.equipFilterOn = true
+    const host = render()
+    search(host, ex.n)
+
+    expect(host.querySelector('.library-yours h2').textContent).toBe('Yours · 0')
+    expect(host.querySelector('.search-count').textContent).toBe('0')
+    expect(host.querySelector('.library-all .empty')).not.toBeNull()
+
+    const showAll = [...host.querySelectorAll('button')].find(b => b.textContent === 'Show all equipment')
+    act(() => showAll.click())
+
+    expect(host.querySelector('.library-yours .tt').textContent).toBe(ex.n)
+    expect(names(host)).toContain(ex.n)
+    expect(Number(host.querySelector('.search-count').textContent)).toBeGreaterThan(0)
+    expect(host.querySelector('.library-all .empty')).toBeNull()
+  })
 
   it('offers what comes close instead of "No match" when nothing matches exactly', () => {
     const host = render()

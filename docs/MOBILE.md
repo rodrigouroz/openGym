@@ -168,7 +168,7 @@ never stored.
   (`res/xml/backup_rules.xml`, `res/xml/data_extraction_rules.xml`) — Auto Backup drops an
   app's whole backup past 25 MB, and a few videos would take the state file down with them. A
   device-to-device transfer keeps it. iOS includes Library in iCloud and computer backups.
-- **Permissions:** Android already has the camera. iOS asks for the camera
+- **Permissions:** The Android app manifest does not declare camera permission. iOS asks for the camera
   (`NSCameraUsageDescription`, now also for photos and videos of exercises) and, to record a
   video with sound from the picker, the microphone (`NSMicrophoneUsageDescription`).
 

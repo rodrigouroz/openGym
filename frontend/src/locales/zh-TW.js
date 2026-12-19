@@ -1,4 +1,6 @@
+import phase1 from '../lib/phase1-locale-fallback.js'
 export default {
+  ...phase1,
   'Confirm': '確認',
   'Cancel': '取消',
   'Press back again to exit': '再按一次返回以退出',
