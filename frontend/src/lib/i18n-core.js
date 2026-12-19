@@ -74,17 +74,23 @@ export const getLang = () => lang
 export const dateLocale = () => DATE_LOCALES[lang] || 'en-GB'
 export const getVersion = () => version
 
+const interpolate = (text, args) => {
+  for (let i = 0; i < args.length; i++) text = text.replaceAll('{' + i + '}', args[i]?.text ?? args[i])
+  return text
+}
+
 // Translate a source string; {0},{1}… are replaced with args (also on the English fallback).
+// A formatted count can carry `{ count, text }` for plural selection and display.
 export function t(s, ...args) {
   let v = dict[s] || s
   // A plural key (an object of forms, read by tn()) reached through plain t() — a call site
   // that was not moved to tn(). Pick a form rather than crash on replaceAll.
   if (v && typeof v === 'object') {
     const forms = v
-    v = (typeof args[0] === 'number' && forms[pluralCategory(args[0])]) || forms.other || forms.many || forms.one || s
+    const count = args[0]?.count ?? args[0]
+    v = (typeof count === 'number' && forms[pluralCategory(count)]) || forms.other || forms.many || forms.one || s
   }
-  for (let i = 0; i < args.length; i++) v = v.replaceAll('{' + i + '}', args[i])
-  return v
+  return interpolate(v, args)
 }
 
 /* ------------------------------------------------------------------ plurals --
@@ -112,19 +118,16 @@ const pluralCategory = n => {
  * A translated count. `one` and `other` are the English source strings, as written at
  * the call site today; `n` picks the form. A pack entry that is an object supplies the
  * forms of the target language, falling back through `other` to the English pair.
+ * Pass `{ count, text }` to display a formatted number while pluralizing by its raw count.
  */
 export function tn(one, other, n, ...rest) {
+  const count = n?.count ?? n
   const forms = dict[other]
   if (forms && typeof forms === 'object') {
-    const form = forms[pluralCategory(n)] || forms.other || forms.many || forms.one
-    if (form) {
-      let v = form
-      const args = [n, ...rest]
-      for (let i = 0; i < args.length; i++) v = v.replaceAll('{' + i + '}', args[i])
-      return v
-    }
+    const form = forms[pluralCategory(count)] || forms.other || forms.many || forms.one
+    if (form) return interpolate(form, [n, ...rest])
   }
-  return t(n === 1 ? one : other, n, ...rest)
+  return t(count === 1 ? one : other, n, ...rest)
 }
 
 // The English steps and descriptions of 5,000+ exercises are too big to sit in the bundle every
@@ -168,12 +171,13 @@ export const instrFor = ex => {
 export const instrTranslated = ex => !!(instr && ex && instr[ex.id])
 
 // A sentence or two on what the exercise is, in the current language when someone has written
-// it, otherwise in English. Empty for exercises nobody has described yet and for custom ones.
-export const descFor = ex => {
+// it, otherwise in English unless the caller opts out. Empty for exercises nobody has described.
+export const descFor = (ex, { fallback = true } = {}) => {
   if (!ex) return ''
   const own = descs && descs[ex.id]
   if (own) return own
   if (!enDescs) askDetails()
+  if (!fallback) return ''
   return (enDescs && enDescs[ex.id]) || ex.desc || ''
 }
 
@@ -206,6 +210,7 @@ export const exerciseNameFor = ex => {
   if (enOnly) return ex?.n || ''
   const translated = exerciseNames && ex && exerciseNames[ex.id]
   if (!translated) return ex?.n || ''
+  const display = baseLang(lang) === 'es' ? translated[0].toLocaleUpperCase(lang) + translated.slice(1) : translated
   // Some names (Burpee, Pilates, brand/model terms) are the established term in the target
   // language too. Repeating an identical loanword in parentheses adds noise rather than
   // context. Compared in the active language's own casing rules, not hardcoded to one —
@@ -213,8 +218,8 @@ export const exerciseNameFor = ex => {
   // (e.g. Turkish dotless i), which does not include any language shipped here today.
   return translated.toLocaleLowerCase(lang) === ex.n.toLocaleLowerCase('en')
       || !enParens
-    ? translated
-    : `${translated} (${ex.n})`
+    ? display
+    : `${display} (${ex.n})`
 }
 
 // Exercise-name packs written in the language's own casing. German capitalises its nouns and
@@ -236,7 +241,7 @@ export const CASED_NAME_LANGS = ['de']
 // Callers spread this onto the element that holds exerciseNameFor(ex)'s output, nothing else —
 // muscle and equipment labels next to it are t() strings and keep their own capitalize.
 export const exerciseNameClass = ex => (!enOnly && exerciseNames && ex && exerciseNames[ex.id]
-  && CASED_NAME_LANGS.includes(baseLang(lang)) ? '' : 'capitalize')
+  && (baseLang(lang) === 'es' || CASED_NAME_LANGS.includes(baseLang(lang))) ? '' : 'capitalize')
 
 // Search both the localized and canonical English title without changing persisted data.
 export const exerciseNameSearchText = ex => {
@@ -247,7 +252,7 @@ export const exerciseNameSearchText = ex => {
 // Called by i18n.js's setLang once the locale pack has been loaded — kept here rather than
 // exported as setLang because loading packs requires import.meta.glob, which is Vite-only.
 // `dict`, `instr` and `exerciseNames` may be null to reset to their English fallbacks.
-export function _setLangState(newLang, newDict, newInstr, newExerciseNames, showEn = true, enOnlyFlag = false) {
+export function _setLangState(newLang, newDict, newInstr, newExerciseNames, showEn = baseLang(newLang) !== 'es', enOnlyFlag = false) {
   const was = lang
   lang = LANGS[newLang] ? newLang : 'en'
   // The old language's descriptions are not this one's: English until its own have loaded.

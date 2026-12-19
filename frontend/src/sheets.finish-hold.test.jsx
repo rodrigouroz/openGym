@@ -109,6 +109,17 @@ describe('the Finish sheet', () => {
     expect(S().workouts).toHaveLength(1)
   })
 
+  it('summarizes the muscles from completed work sets', () => {
+    install([{ w: 40, r: 5, done: true }])
+    useStore.getState().update(s => { s.active.entries[0].id = '0025' })
+    act(() => finishWorkout())
+
+    const host = sheetText()
+    expect(host.querySelector('[aria-label="Muscle map"] .finish-muscle-map')).toBeTruthy()
+    expect(host.querySelector('.finish-muscle-line').textContent).toContain('Chest')
+    expect(host.querySelector('.finish-muscle-line').textContent).toContain('No leg or core work today.')
+  })
+
   it('keeps the early-finish wording as its message, and Discard calls the screen\'s own discard', () => {
     install([{ w: 40, r: 5, done: true }, { w: 40, r: 5 }, { w: 40, r: 5 }])
     const onDiscard = vi.fn()

@@ -79,10 +79,10 @@ describe('Stats — weekly muscle volume from the plan', () => {
     expect(card().querySelector('.weekly-plan-toggle').textContent).toBe('Show less')
   })
 
-  it('sits on Stats right after Muscle balance, and only once there are routines', () => {
+  it('sits on Stats right after Muscles worked, and only once there are routines', () => {
     mocks.S = state()
     act(() => root.render(<Stats />))
-    const balance = [...host.querySelectorAll('.card h2')].find(h => h.textContent.startsWith('Muscle balance'))?.closest('.card')
+    const balance = [...host.querySelectorAll('.card h2')].find(h => h.textContent === 'Muscles worked')?.closest('.card')
     expect(balance).toBeTruthy()
     expect(balance.nextElementSibling).toBe(card())
     expect(card().id).toBe('weekly-volume')

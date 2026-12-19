@@ -531,6 +531,16 @@ h4.sec{
 .item .tt{font-size:16px;font-weight:400;line-height:1.25;letter-spacing:-.009em}
 .item .ss{color:var(--label-2);font-size:13px;margin-top:2px}
 .item .grow{flex:1;min-width:0}
+.library-search{margin-bottom:10px}
+.library-search .input{min-height:44px}
+.library-rows:not(.ex-grid) .thumb{width:44px;height:44px}
+.library-rows .tt{overflow-wrap:anywhere}
+.library-badges{display:flex;flex-direction:column;align-items:flex-end;gap:4px;flex:none}
+.ex-grid .library-badges{position:absolute;inset-block-start:14px;inset-inline-start:14px;flex-direction:row}
+.library-empty{font-size:14px;color:var(--label-2)}
+.library-empty p{margin:0 0 10px}
+.library-loading{color:var(--label-2)}
+.library-loading>div{height:64px;margin:8px 0;border-radius:var(--r);background:var(--surface)}
 /* A row's opener as a real button (the routine editor's exercise name), so a row holding other
    buttons is no button itself. Reads as the plain text it replaced. */
 .item .item-open{display:flex;flex-direction:column;justify-content:center;align-self:stretch;text-align:start}
@@ -874,15 +884,40 @@ body.chips-dragging *{cursor:inherit}
 .whdr-mid .sub{font-size:13px;margin-top:1px;font-variant-numeric:tabular-nums;display:-webkit-box;-webkit-box-orient:vertical;-webkit-line-clamp:2;line-clamp:2;overflow:hidden;overflow-wrap:anywhere;text-wrap:balance}
 .btn.pill.whdr-finish{width:auto;flex:none;padding:8px 16px;border-radius:99px;font-size:15px;max-width:40%}
 /* Animations set to Small: the picture beside the exercise name, with an expand badge. */
-.wthumb{position:relative;flex:none;width:48px;height:48px;border-radius:10px;overflow:hidden;padding:0}
-.wthumb .thumb{width:48px;height:48px;border-radius:10px}
-.wthumb .thumb-x{background:var(--surface-3)}
+.wthumb{position:relative;flex:none;width:64px;height:64px;border-radius:var(--r);overflow:hidden;padding:0;background:#fff}
+.wthumb .thumb,.wthumb .exmedia{display:block;width:100%;height:100%;margin:0;border-radius:inherit}
+.wthumb .thumb-x{display:grid;place-items:center;background:#fff}
+.wthumb .exmedia :is(img,video,.exmedia-x){height:100%}
 .wthumb-x{
-  position:absolute;inset-inline-end:3px;bottom:3px;width:16px;height:16px;border-radius:5px;
-  display:flex;align-items:center;justify-content:center;font-size:10px;
+  position:absolute;inset-inline-end:3px;bottom:3px;width:20px;height:20px;border-radius:5px;
+  display:flex;align-items:center;justify-content:center;font-size:13px;
   background:rgba(0,0,0,.55);color:#fff;--icon-stroke:2.4;
 }
-.exhd{align-items:center}
+.exhd{align-items:center;gap:12px}
+.exhd-text{flex:1;min-width:0;font-weight:600;letter-spacing:-.02em;line-height:1.2;overflow-wrap:anywhere}
+.exhd-meta{margin-top:4px;color:var(--label-2);font-size:13px;font-weight:400;letter-spacing:normal}
+.exhd-equipment{display:inline-block}
+.exhd-equipment::first-letter{text-transform:uppercase}
+.workout-media-expanded{position:relative;margin-bottom:8px;overflow-anchor:none}
+.workout-media-expanded .exmedia{margin:0;border-radius:var(--r-card);aspect-ratio:1}
+.workout-media-expanded .exmedia :is(img,video,.exmedia-x){height:100%}
+.workout-media-collapse{
+  position:absolute;inset-block-start:8px;inset-inline-end:8px;min-height:44px;
+  display:flex;align-items:center;gap:5px;padding:0 12px;border-radius:99px;
+  background:var(--surface);color:var(--label);font-size:13px;
+}
+@media (prefers-reduced-motion:no-preference){
+  .workout-media-expanded{animation:workout-media-in var(--fast) var(--ease)}
+  @keyframes workout-media-in{from{opacity:0}to{opacity:1}}
+}
+.progression-hint{
+  display:flex;gap:8px;margin:8px 0;padding:10px 12px;border-inline-start:3px solid var(--acc);
+  border-radius:var(--r);background:var(--surface);color:var(--label-2);font-size:13px;line-height:1.35;
+}
+.progression-hint>.icn{flex:none;color:var(--acc);font-size:17px}
+.progression-hint strong{display:block;font-size:15px;font-weight:600;color:var(--label);margin-bottom:2px}
+.exnote.coach-note{padding:9px 12px;font-size:14px;line-height:1.35;margin-bottom:8px}
+.coach-note-label{display:block;color:var(--label-2);font-size:12px;font-weight:600;margin-bottom:2px}
 .wprog{height:4px;background:var(--surface-2);border-radius:99px;overflow:hidden;margin-bottom:16px}
 .wprog i{display:block;height:100%;background:var(--acc);border-radius:99px;transition:width var(--med) var(--ease)}
 .exmedia{position:relative;border-radius:var(--r-lg);overflow:hidden;background:#fff;margin-bottom:12px}
@@ -1631,7 +1666,7 @@ body.no-tabbar #timer.working{box-shadow:inset 0 var(--hair) 0 var(--acc),0 -10p
 .hm-c.future{opacity:.3}
 .hm-c.noted{box-shadow:inset 0 0 0 1.5px var(--indigo)}
 .hm-legend{
-  display:flex;align-items:center;gap:4px;justify-content:flex-end;margin-top:9px;
+  display:flex;align-items:center;gap:4px;justify-content:center;margin-top:9px;
   font-size:11px;color:var(--label-3);
 }
 .hm-legend .hm-c{width:10px;height:10px}
@@ -1652,6 +1687,32 @@ body.no-tabbar #timer.working{box-shadow:inset 0 var(--hair) 0 var(--acc),0 -10p
 }
 .bm-v{flex:1;min-width:0;height:auto;max-height:min(46vh,340px)}
 .bm-ph{height:200px}                       /* holds the space while the geometry loads */
+.exdetail-visuals{display:flex;align-items:center;gap:10px;margin-top:6px}
+.exdetail-media{flex:0 1 150px;min-width:0}
+.exdetail-media:empty{display:none}
+.exdetail-media .exmedia{width:100%;aspect-ratio:1;margin:0}
+.exdetail-media .exmedia :is(img,video,.exmedia-x){height:100%}
+.exdetail-muscles{flex:1;min-width:0;text-align:center}
+.exdetail-map :is(.bm-v,.bm-ph){max-height:128px}
+.exdetail-cue{background:var(--acc-soft);border-radius:var(--r);padding:10px 12px;margin:8px 0;line-height:1.4}
+.exdetail-best{margin-bottom:6px}
+.exdetail-history .item{align-items:baseline}
+.exdetail-history time{flex:none}
+.finish-muscle-map :is(.bm-v,.bm-ph){max-height:150px}
+.finish-muscle-line{margin:4px 0 0}
+.stats-muscle-map :is(.bm-v,.bm-ph){max-height:230px}
+.stats-muscle-map .bm-ph{height:230px}
+.stats-muscle-insight{
+  display:flex;align-items:baseline;gap:8px;margin:10px 0;padding:10px 12px;
+  background:var(--surface-2);border-radius:var(--r);font-size:14px;line-height:1.4;
+}
+.stats-muscle-insight>.icn{flex:none;color:var(--orange)}
+.stats-muscle-plan-note{margin-top:4px;color:var(--label-2);font-size:13px}
+.mrow .v.stats-muscle-weak{color:var(--orange)}
+.stats-muscle-heading{gap:8px;margin-bottom:8px}
+.stats-muscle-heading h2{margin:0}
+.stats-muscle-range button{min-height:44px}
+.stats-muscle-empty>.btn{margin-top:8px}
 .bm-sil{fill:color-mix(in srgb,var(--label) 18%,var(--surface))}
 .bm-m{fill:var(--bm-base);transition:fill var(--med) var(--ease)}
 .bm-m.l1{fill:color-mix(in srgb,var(--acc) 32%,var(--bm-base))}
@@ -1938,57 +1999,9 @@ button.wl-summary{width:100%;padding:0 0 10px;text-align:start;border-radius:var
   .hm-wrap{display:flex;flex-direction:column;align-items:center}
 }
 
-/* ------------------------------------------------------- gym check-in -- */
-/* Mobile-only feature (views/CheckIn.jsx): saved membership codes shown as QR, swiped
-   through horizontally. The rail is a scroll-snap track — one card per viewport, no JS
-   carousel — with a trailing "+" card to add another. */
-.ci-rail{
-  display:flex;gap:14px;overflow-x:auto;scroll-snap-type:x mandatory;
-  -webkit-overflow-scrolling:touch;scrollbar-width:none;
-  padding:4px 0 8px;margin:0 -16px;padding-left:16px;padding-right:16px;
-}
-.ci-rail::-webkit-scrollbar{display:none}
-.ci-card{
-  scroll-snap-align:center;flex:0 0 100%;box-sizing:border-box;
-  background:var(--surface);border-radius:var(--r-xl);padding:22px 18px;
-  display:flex;flex-direction:column;align-items:center;gap:14px;
-  transition:transform var(--fast),box-shadow var(--fast),opacity var(--fast);
-}
-/* header row: edit — title — trash. The two icon buttons are equal fixed widths so the title,
-   flexed between them, stays optically centered on the card no matter how long it is. */
-.ci-card-hd{display:flex;align-items:center;gap:8px;width:100%}
-.ci-card-btn{width:30px;height:30px;font-size:14px;flex:none}
-.ci-card .ci-label{flex:1;min-width:0;font-size:19px;font-weight:600;letter-spacing:-.014em;text-align:center;overflow-wrap:anywhere}
-.ci-card .ci-value{font-size:14px;color:var(--label-2);word-break:break-all;text-align:center;font-variant-numeric:tabular-nums}
-/* reorder row under a card (only shown with >1 card): ◀ position ▶ to nudge the card one slot
-   along the rail. A plain, reliable control — no drag gesture to fight the horizontal scroll. */
-.ci-reorder{display:flex;align-items:center;justify-content:center;gap:14px;margin-top:2px}
-.ci-reorder .ci-pos{font-size:13px;color:var(--label-2);font-variant-numeric:tabular-nums;min-width:44px;text-align:center}
-.ci-reorder .iconbtn:disabled{opacity:.3;pointer-events:none}
-/* The QR itself: lean-qr paints 1 module per pixel, so scale it up with the browser's
-   nearest-neighbour so every module stays a crisp square instead of a blurred blob. White
-   quiet-zone padding is baked in by the renderer; the plate underneath just frames it. */
+/* Keep the device-link QR sharp when the canvas is scaled up. */
 .ci-qr-plate{background:#fff;border-radius:var(--r-lg);padding:16px}
 .qr-canvas{display:block;image-rendering:pixelated;image-rendering:crisp-edges;transition:opacity var(--fast)}
-/* the trailing add card — a big + on a dashed outline, same footprint as a real card */
-.ci-add{
-  scroll-snap-align:center;flex:0 0 100%;box-sizing:border-box;
-  min-height:280px;border-radius:var(--r-xl);
-  border:2px dashed var(--surface-3);background:none;color:var(--label-2);
-  display:flex;flex-direction:column;align-items:center;justify-content:center;gap:10px;
-}
-.ci-add:active{background:var(--surface);transform:scale(.99)}
-.ci-add .icn{font-size:40px;--icon-stroke:1.8}
-.ci-add .ci-add-t{font-size:16px;font-weight:500}
-/* dots under the rail — which card you're on. Purely a hint; the rail itself is the control. */
-.ci-dots{display:flex;justify-content:center;gap:7px;margin-top:4px}
-.ci-dot{width:7px;height:7px;border-radius:50%;background:var(--surface-3);transition:background var(--fast),transform var(--fast)}
-.ci-dot.on{background:var(--acc);transform:scale(1.15)}
-/* browser camera sheet (components/CameraScan.jsx): the video fills a portrait plate, a dashed
-   square in the middle says "put the code here" — decoding reads the whole frame regardless. */
-.cam-wrap{position:relative;width:100%;aspect-ratio:3/4;max-height:58vh;border-radius:var(--r-lg);overflow:hidden;background:#000}
-.cam-wrap video{width:100%;height:100%;object-fit:cover;display:block}
-.cam-frame{position:absolute;inset:0;margin:auto;width:62%;aspect-ratio:1;border:2px dashed rgba(255,255,255,.75);border-radius:14px;pointer-events:none}
 /* ---------------------------------------------------------------- Plan -- */
 /* Schedule | Routines (views/Plan.jsx). A settings-like page, one column at every width. */
 .plan-views{margin-bottom:18px}

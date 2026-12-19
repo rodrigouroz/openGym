@@ -238,12 +238,13 @@ for (const lang of EXERCISE_NAME_LANGS) {
       // One whose name differs from the English, or the loanword rule below takes over.
       const exercise = EXDB.find(e => pack[e.id] && pack[e.id].toLocaleLowerCase(lang) !== e.n.toLocaleLowerCase('en'))
       const name = pack[exercise.id]
-      _setLangState(lang, {}, null, pack)
-      expect(exerciseNameFor(exercise)).toBe(`${name} (${exercise.n})`)
+      const display = lang === 'es' ? name[0].toUpperCase() + name.slice(1) : name
+      _setLangState(lang, {}, null, pack, true)
+      expect(exerciseNameFor(exercise)).toBe(`${display} (${exercise.n})`)
       expect(exerciseNameSearchText(exercise)).toContain(name)
       expect(exerciseNameSearchText(exercise)).toContain(exercise.n)
       _setLangState(lang, {}, null, pack, false)
-      expect(exerciseNameFor(exercise)).toBe(name)
+      expect(exerciseNameFor(exercise)).toBe(display)
       _setLangState(lang, {}, null, pack, true, true)
       expect(exerciseNameFor(exercise)).toBe(exercise.n)
     })

@@ -4,12 +4,13 @@
 // first, labels sets the way the rest of the app does, and does not pretend an exercise
 // with no sessions has a curve.
 import React, { act } from 'react'
-import { afterEach, beforeEach, describe, expect, it } from 'vitest'
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import { createRoot } from 'react-dom/client'
 import { useStore } from './store/useStore.js'
 import { useUI } from './store/useUI.js'
 import { exerciseHistorySheet, exerciseDetailSheet } from './sheets.jsx'
 import { EXIDX } from './lib/exercises.js'
+import { setLang, t } from './lib/i18n.js'
 
 const mounted = []
 
@@ -76,6 +77,7 @@ describe('exercise history sheet', () => {
     exerciseDetailSheet(EXIDX[EX])
     const before = renderTop()
     expect([...before.querySelectorAll('button')].some(b => b.textContent === 'History')).toBe(false)
+    expect(before.textContent).toContain('You haven’t logged this exercise yet.')
 
     useStore.setState(s => ({ S: { ...s.S, workouts: [session(0, [{ w: 60, r: 5, done: true }])] } }))
     useUI.setState({ sheets: [] })
@@ -87,5 +89,54 @@ describe('exercise history sheet', () => {
     expect(useUI.getState().sheets).toHaveLength(2)
     const top = renderTop()
     expect(top.querySelectorAll('.list .item')).toHaveLength(1)
+  })
+
+  it('shows the all-time best and only the last four sessions, including logged RIR', () => {
+    useStore.setState(s => ({ S: { ...s.S, workouts: [
+      session(0, [{ w: 75, r: 10, done: true }]),
+      session(1, [{ w: 60, r: 5, done: true }]),
+      session(2, [{ w: 65, r: 5, done: true }]),
+      session(3, [{ w: 65, r: 6, done: true }]),
+      session(4, [{ w: 70, r: 6, rir: 0, done: true }]),
+    ] } }))
+    exerciseDetailSheet(EXIDX[EX])
+    const host = renderTop()
+    const rows = [...host.querySelectorAll('.exdetail-history .item')]
+    expect(rows.map(row => row.querySelector('time').dateTime)).toEqual([iso(4), iso(3), iso(2), iso(1)])
+    expect(rows[0].textContent).toContain('70×6 (RIR 0)')
+    expect(host.querySelector('.exdetail-best').textContent).toContain('75 kg × 10')
+    expect(host.querySelector('.exdetail-best time').dateTime).toBe(iso(0))
+  })
+
+  it('renders approved Spanish steps as a numbered list and the key tip as a separate callout', async () => {
+    await act(() => setLang('es'))
+    try {
+      exerciseDetailSheet(EXIDX['1030'])
+      const host = renderTop()
+      expect(host.querySelectorAll('.steps-list li').length).toBeGreaterThan(0)
+      expect(host.querySelector('.steps-list').textContent).not.toContain('Clave:')
+      expect(host.querySelector('.exdetail-cue[role="note"]').textContent).toContain(t('Key tip:'))
+      expect(host.textContent).not.toContain('Instrucciones en borrador')
+      expect(host.querySelector('.exdetail-muscles [role="img"]').getAttribute('aria-label')).toBe(t('Muscle map'))
+    } finally {
+      await act(() => setLang('en'))
+    }
+  })
+
+  it('omits the English description when the exercise has Spanish steps but no Spanish description', async () => {
+    const ex = EXIDX['2291']
+    exerciseDetailSheet(ex)
+    const host = renderTop()
+    await act(() => vi.dynamicImportSettled())
+    expect(host.querySelector('.exnote')?.textContent).toContain('A pulldown with a wide grip')
+
+    try {
+      await act(() => setLang('es'))
+      await act(() => vi.dynamicImportSettled())
+      expect(host.querySelector('.steps-list li')?.textContent).toBe('Sentate en el jalón y trabá los muslos debajo de los apoyos.')
+      expect(host.querySelectorAll('.exnote')).toHaveLength(0)
+    } finally {
+      await act(() => setLang('en'))
+    }
   })
 })

@@ -17,9 +17,9 @@ describe('exerciseNameText', () => {
     expect(exerciseNameText(custom)).toBe('My Own Press')
   })
 
-  it('title-cases a name from a lower-case pack, the English one in parentheses included', () => {
+  it('uses sentence case without an English suffix by default in Spanish', () => {
     _setLangState('es', {}, null, es)
-    expect(exerciseNameText(bench)).toBe('Press De Banca Con Barra (Barbell Bench Press)')
+    expect(exerciseNameText(bench)).toBe('Press de banca con barra')
   })
 
   it('leaves German as the pack writes it', () => {

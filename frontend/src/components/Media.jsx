@@ -20,8 +20,8 @@ export default function Media(p) {
 // future workouts (issue #12). Settings can also turn workout media off entirely
 // (gifSize 'off') — then nothing renders here and the exercise card closes up, exactly like
 // an exercise without media. Any other/legacy value behaves as 'full'.
-function BuiltinMedia({ ex, id, compact, minimizable }) {
-  const [playing, setPlaying] = useState(true)
+function BuiltinMedia({ ex, id, compact, minimizable, thumbnail }) {
+  const [playing, setPlaying] = useState(() => !globalThis.matchMedia?.('(prefers-reduced-motion: reduce)').matches)
   // 'gif' → the animation failed, the still is showing; 'all' → the still failed too. Media is
   // fetched from wherever the build points (a mount, a CDN): a dropped connection, an expired
   // session on a gated instance or a CDN hiccup used to leave the browser's broken-image glyph
@@ -43,10 +43,12 @@ function BuiltinMedia({ ex, id, compact, minimizable }) {
     if (failed) { setFailed(null); setPlaying(true); return }
     setPlaying(p => !p)
   }
+  const Frame = thumbnail ? 'span' : 'div'
   return (
-    <div className={'exmedia' + (compact ? ' compact' : '') + (mini ? ' mini' : '') + (failed === 'all' ? ' broken' : '')} id={id} onClick={onTap}>
+    <Frame className={'exmedia' + (compact ? ' compact' : '') + (mini ? ' mini' : '') + (failed === 'all' ? ' broken' : '')}
+      id={id} onClick={thumbnail ? undefined : onTap} aria-hidden={thumbnail || undefined}>
       {failed === 'all'
-        ? <div className="exmedia-x"><Icon name="dumbbell" /></div>
+        ? <span className="exmedia-x"><Icon name="dumbbell" /></span>
         : showGif && clip && clipSrc
           // No poster: Android's WebView went back to it at every loop and stalled there (the
           // still above stands in while the clip loads, so nothing is lost without it).
@@ -61,12 +63,12 @@ function BuiltinMedia({ ex, id, compact, minimizable }) {
           <Icon name={mini ? 'expand' : 'minimize'} />{mini ? t('Expand') : t('Minimize')}
         </button>
       )}
-      {!mini && !failed && (
+      {!thumbnail && !mini && !failed && (
         <span className="gifhint">
           <Icon name={playing ? 'pause' : 'play'} />{playing ? t('tap to pause') : t('tap to play')}
         </span>
       )}
-    </div>
+    </Frame>
   )
 }
 

@@ -273,7 +273,7 @@ export default function FocusView({
           {(ex.tg || ex.bp) && <span className="tag">{t(ex.tg || ex.bp)}</span>}
           {ex.eq && <span className="tag">{t(ex.eq)}</span>}
         </div>
-        {entry.target?.note && <div className="focus-note">{entry.target.note}</div>}
+        {entry.target?.note && <div className="focus-note"><strong className="coach-note-label">{t('Coach note')}</strong>{entry.target.note}</div>}
         {pinnedNote && <div className="focus-note pinned"><Icon name="flag" />{t('From {0}:', fmtDate(pinnedNote.d, true))} {pinnedNote.note}</div>}
         {entry.note && <div className="focus-note">{entry.note}</div>}
         {last && <div className="focus-last">{t('Last time')} · {fmtDate(last.d)}</div>}

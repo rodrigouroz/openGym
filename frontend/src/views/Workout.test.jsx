@@ -107,7 +107,7 @@ vi.mock('../sheets.jsx', () => ({
 }))
 vi.mock('../components/Media.jsx', () => ({ default: () => null }))
 vi.mock('../components/WorkoutThumb.jsx', () => ({
-  default: ({ onExpand }) => React.createElement('button', { className: 'wthumb', 'aria-label': 'Expand', onClick: onExpand }),
+  default: ({ onExpand }) => React.createElement('button', { className: 'wthumb', 'aria-label': 'Expand', 'aria-expanded': false, onClick: onExpand }),
   hasWorkoutMedia: () => true,
 }))
 vi.mock('../components/DurationWheel.jsx', () => ({ durationSheet: mocks.durationSheet }))
@@ -2249,7 +2249,7 @@ describe('workout compact view', () => {
     expect(container.querySelector('button[aria-label="More"]')).toBeTruthy()
   })
 
-  it('keeps those same elements in list mode (the strip is compact-only)', async () => {
+  it('keeps the plan and last reference in list mode alongside the exercise metadata', async () => {
     const state = {
       workoutView: 'list',
       exWeights: { 'plain-bench': { w: 80 } },
@@ -2258,7 +2258,7 @@ describe('workout compact view', () => {
     await mount([withExtras([false])], 0, state)
 
     expect(container.querySelector('.progline')).toBeTruthy()
-    expect(container.textContent).toContain('Best:')
+    expect(container.querySelector('.exhd-meta').textContent).toContain('Exercise 1 of 1')
     expect(container.textContent).toContain('Last time')
   })
 
@@ -3007,13 +3007,13 @@ describe('per-side effort completion', () => {
 
 // QA C9: custom exercises store their target as a muscle-map id ("gluteal"); the tag under the
 // exercise name has to show the same label the detail sheet does (Glutes), not the raw id.
-describe('Workout exercise tags', () => {
+describe('Workout exercise metadata', () => {
   it('names a custom exercise\'s target muscle by its display name', async () => {
     const { registerCustom } = await import('../lib/exercises.js')
     registerCustom([{ id: 'cqa1', n: 'QA Custom Thrust', bp: 'upper legs', eq: 'barbell', custom: true, tg: 'gluteal', sm: [], primaries: ['gluteal'], secondaries: [], muscleGroups: ['gluteal'] }])
     try {
       await mount([exercise('cqa1', [false])])
-      const tags = [...container.querySelectorAll('.tag')].map(tag => tag.textContent.trim())
+      const tags = container.querySelector('.exhd-meta').textContent
       expect(tags).toContain('Glutes')
       expect(tags).not.toContain('gluteal')
     } finally { registerCustom([]) }
@@ -3027,7 +3027,7 @@ describe('Workout exercise tags', () => {
     _setLangState('de', de, null, null)
     try {
       await mount([exercise('1160', [false])])
-      const tags = [...container.querySelectorAll('.tag')].map(tag => tag.textContent.trim())
+      const tags = container.querySelector('.exhd-meta').textContent
       expect(tags).toContain('Herz-Kreislauf')
       expect(tags).not.toContain('Cardiovascular system')
     } finally { _setLangState('en', null, null, null) }
@@ -3163,7 +3163,6 @@ describe('the reference line: last time or best set', () => {
     await act(async () => { line().dispatchEvent(new dom.Event('click', { bubbles: true })) })
     await rerender()
     expect(line().textContent).toMatch(/^Best set \(.+\): 80×5$/)
-    expect(container.textContent).toContain('Best: 80 kg')
   })
 
   // Arabic: a set right after the label took the label's direction and read 8×60, while the
@@ -3427,12 +3426,35 @@ describe('the workout screen chrome (v1.3.11)', () => {
     expect(lastMenu().sections.map(g => g.title)).toEqual([undefined, 'Add to this set', undefined])
   })
 
-  it('shows a thumbnail instead of the animation when animations are Small, and a tap brings it back', async () => {
+  it('expands and collapses a Small animation without changing the global setting', async () => {
     await mount([exercise('plain-bench', [false])], 0, { gifSize: 'mini' })
     const thumb = container.querySelector('.wthumb')
-    expect(thumb).toBeTruthy()
+    expect(thumb.getAttribute('aria-expanded')).toBe('false')
     await click(thumb)
-    expect(mocks.S.gifSize).toBe('full')
+    const collapse = container.querySelector('.workout-media-collapse')
+    expect(collapse.getAttribute('aria-expanded')).toBe('true')
+    expect(container.querySelector('.wthumb')).toBeNull()
+    await click(collapse)
+    expect(container.querySelector('.wthumb').getAttribute('aria-expanded')).toBe('false')
+    expect(mocks.S.gifSize).toBe('mini')
+  })
+
+  it('shows the exact inventory weight in the progression note without updating the set', async () => {
+    const target = { mode: 'reps', repsMin: 8, reps: 12, note: 'Coach instructions' }
+    const session = d => ({ d, entries: [{
+      id: '0025', target, sets: [{ w: 40, r: 12, done: true, rir: 2 }],
+    }] })
+    await mount([exercise('0025', [false], { target, sets: [{ w: 40, r: 12, done: false }] })], 0, {
+      active: { d: '2026-12-19' },
+      workouts: [session('2026-12-12'), session('2026-12-15')],
+      plates: { kg: { 20: 1, 1.25: 1 } },
+      loadKind: { '0025': 'single' },
+    })
+    const hint = container.querySelector('.progression-hint')
+    expect(hint.getAttribute('role')).toBe('note')
+    expect(hint.textContent).toContain('try 41.25 kg next time')
+    expect(hint.nextElementSibling.textContent).toContain('Coach note')
+    expect(mocks.S.active.entries[0].sets[0].w).toBe(40)
   })
 
   it('has no thumbnail with full animations, or in the compact layout', async () => {

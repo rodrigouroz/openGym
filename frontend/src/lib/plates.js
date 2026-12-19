@@ -236,6 +236,31 @@ export const sameLoad = (a, b) =>
   !!a && !!b && a.barOnly === b.barOnly && a.missing === b.missing
   && a.plates.length === b.plates.length && a.plates.every((w, i) => w === b.plates[i])
 
+/** The next reachable total above the logged weight, using only counted plates. */
+export function nextPlateWeight(S, cfg, weight) {
+  const kind = loadKindFor(S, cfg)
+  if (kind === 'none' || !ownsPlates(S)) return null
+  const base = baseWeightFor(S, cfg.id)
+  const multiplier = kind === 'pairs' ? 2 : 1
+  if (base > weight) return base
+  const target = Math.floor((weight - base + 1e-6) * Q)
+  const sums = new Set([0])
+  let next = Infinity
+  for (const { w, n } of inventoryFor(S)) {
+    const step = q(w) * multiplier
+    if (!step) continue
+    const available = n * (kind === 'single' ? 2 : 1)
+    for (const sum of [...sums]) {
+      const firstAbove = Math.floor((target - sum) / step) + 1
+      if (firstAbove <= available) next = Math.min(next, sum + firstAbove * step)
+      for (let count = 1; count <= Math.min(firstAbove - 1, available); count++) {
+        sums.add(sum + count * step)
+      }
+    }
+  }
+  return Number.isFinite(next) ? base + next / Q : null
+}
+
 /**
  * Where a drop-set's next weight may land (lib/workout-model.js nextDropWeight): on the dumbbells
  * this profile owns for a dumbbell lift, on the plates

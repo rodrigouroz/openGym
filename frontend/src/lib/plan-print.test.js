@@ -61,10 +61,11 @@ describe('planPrintHTML exercise-name casing per language', () => {
   afterEach(() => _setLangState('en', {}, null, null))
 
   for (const lang of EXERCISE_NAME_LANGS) {
-    it(`${lang}: ${CASED_NAME_LANGS.includes(lang) ? 'no title-casing on the translated name' : 'the translated name is title-cased'}`, () => {
+    const noTitleCase = lang === 'es' || CASED_NAME_LANGS.includes(lang)
+    it(`${lang}: ${noTitleCase ? 'no title-casing on the translated name' : 'the translated name is title-cased'}`, () => {
       _setLangState(lang, {}, null, packs[`../exercise-names/${lang}.js`])
       const html = planPrintHTML(S, 'Ana', { routineId: 'pull' })
-      expect(nameClass(html)).toBe(CASED_NAME_LANGS.includes(lang) ? '' : 'capitalize')
+      expect(nameClass(html)).toBe(noTitleCase ? '' : 'capitalize')
       expect(html).toContain('.ex-n.capitalize { text-transform: capitalize; }')
     })
   }

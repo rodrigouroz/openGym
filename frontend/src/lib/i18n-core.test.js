@@ -159,8 +159,8 @@ describe('title-casing per exercise-name pack', () => {
   })
 
   for (const lang of [...EXERCISE_NAME_LANGS, 'de-CH']) {
-    const cased = CASED_NAME_LANGS.includes(baseLang(lang))
-    it(`${lang}: a translated name is ${cased ? 'left in its own casing' : 'title-cased like English'}`, () => {
+    const cased = lang === 'es' || CASED_NAME_LANGS.includes(baseLang(lang))
+    it(`${lang}: ${cased ? 'keeps the translated display casing' : 'title-cases translated names'}`, () => {
       const names = packFor(baseLang(lang))
       const translated = EXDB.filter(e => names[e.id])
       _setLangState(lang, {}, null, names)
@@ -189,13 +189,16 @@ describe('English-name switches with every exercise-name pack', () => {
       const names = packFor(lang)
       const ex = EXDB.find(e => names[e.id] && names[e.id].toLocaleLowerCase(lang) !== e.n.toLocaleLowerCase('en'))
       expect(ex, lang).toBeTruthy()
+      const name = names[ex.id]
+      const display = lang === 'es' ? name[0].toUpperCase() + name.slice(1) : name
       _setLangState(lang, {}, null, names)
-      // German keeps its own casing; a lower-case pack is title-cased like English.
-      const translatedClass = CASED_NAME_LANGS.includes(lang) ? '' : 'capitalize'
-      expect(exerciseNameFor(ex)).toBe(`${names[ex.id]} (${ex.n})`)
+      const translatedClass = lang === 'es' || CASED_NAME_LANGS.includes(lang) ? '' : 'capitalize'
+      expect(exerciseNameFor(ex)).toBe(lang === 'es' ? display : `${display} (${ex.n})`)
       expect(exerciseNameClass(ex)).toBe(translatedClass)
+      _setLangState(lang, {}, null, names, true)
+      expect(exerciseNameFor(ex)).toBe(`${display} (${ex.n})`)
       _setLangState(lang, {}, null, names, false)
-      expect(exerciseNameFor(ex)).toBe(names[ex.id])
+      expect(exerciseNameFor(ex)).toBe(display)
       expect(exerciseNameClass(ex)).toBe(translatedClass)
       _setLangState(lang, {}, null, names, true, true)
       expect(exerciseNameFor(ex)).toBe(ex.n)

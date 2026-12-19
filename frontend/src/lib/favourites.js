@@ -1,3 +1,5 @@
+import { hasCompletedWork, isWarmupRow } from './workout-model.js'
+
 // Favourite exercises (issue #6): a personal shortlist that floats to the top of the picker,
 // the Library and the muscle explorer so building a routine takes fewer scrolls.
 //
@@ -47,4 +49,28 @@ export function usageOf(S) {
   for (const r of S?.routines || []) for (const e of r.ex || []) u[e.id] = (u[e.id] || 0) + 1
   for (const w of S?.workouts || []) for (const e of w.entries || []) u[e.id] = (u[e.id] || 0) + 1
   return u
+}
+
+/** Exercises in a routine or starred, with scheduled weekdays and distinct logged sessions. */
+export function yoursOf(S) {
+  const yours = new Map()
+  const add = id => {
+    if (!yours.has(id)) yours.set(id, { weekdays: [], sessions: 0 })
+    return yours.get(id)
+  }
+  for (const id of favIds(S)) add(id)
+  for (const routine of S.routines || []) {
+    const weekdays = Object.keys(S.week || {}).map(Number)
+      .filter(day => day >= 0 && day <= 6 && [].concat(S.week[day]).includes(routine.id))
+    for (const { id } of routine.ex || []) {
+      const exercise = add(id)
+      exercise.weekdays = [...new Set([...exercise.weekdays, ...weekdays])]
+    }
+  }
+  for (const workout of S.workouts || []) {
+    const ids = new Set((workout.entries || []).filter(e => yours.has(e.id) &&
+      e.sets?.some(set => hasCompletedWork(set) && !isWarmupRow(set))).map(e => e.id))
+    for (const id of ids) yours.get(id).sessions++
+  }
+  return yours
 }
