@@ -3,16 +3,18 @@ import { StrictMode, act } from 'react'
 import { createRoot } from 'react-dom/client'
 import { HashRouter, Route, Routes, useLocation } from 'react-router-dom'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
-import { HEALTH_CACHE_KEY, loadHealthMetrics } from '../lib/health-metrics.js'
+import { HEALTH_CACHE_KEY, loadHealthMetrics, resetHealthMetrics } from '../lib/health-metrics.js'
 import { setLang } from '../lib/i18n.js'
 import { useHealthMetrics } from '../lib/useHealthMetrics.js'
 import Health from './Health.jsx'
 import Stats from './Stats.jsx'
 
-const S = vi.hoisted(() => ({ unit: 'kg', bodyweight: [], measurements: [], workouts: [], routines: [] }))
+const S = vi.hoisted(() => ({ unit: 'kg', wdec: 1, bodyweight: [], measurements: [], workouts: [], routines: [] }))
 const api = vi.hoisted(() => vi.fn())
 vi.mock('../lib/api.js', async importOriginal => ({ ...await importOriginal(), api }))
-vi.mock('../store/useStore.js', () => ({ useStore: selector => selector({ S }) }))
+vi.mock('../store/useStore.js', () => ({
+  useStore: Object.assign(selector => selector({ S }), { getState: () => ({ S }) }),
+}))
 
 const generatedAt = '2026-12-19T17:05:00Z'
 const today = '2026-12-19'
@@ -78,11 +80,29 @@ beforeEach(() => {
 afterEach(async () => {
   await act(async () => { root.unmount() })
   host.remove()
+  S.bodyweight = []
+  resetHealthMetrics()
   localStorage.clear()
   history.replaceState(null, '', '/')
   await setLang('en')
   vi.restoreAllMocks()
   delete globalThis.IS_REACT_ACT_ENVIRONMENT
+})
+
+it('preserves hundredths in the Progreso bodyweight tooltip and 30-day change', async () => {
+  S.bodyweight = [{ d: oldDay, w: 72.42 }]
+  history.replaceState(null, '', '/#/stats')
+  await render(<HashRouter><Routes><Route path="/stats" element={<StatsRoute />} /></Routes></HashRouter>)
+
+  const weightChart = host.querySelector('.chart-i')
+  const latestPoint = weightChart.querySelector('svg circle')
+  await act(async () => {
+    weightChart.dispatchEvent(new MouseEvent('mousemove', { bubbles: true, clientX: Number(latestPoint.getAttribute('cx')) }))
+  })
+
+  const weightTile = [...host.querySelectorAll('.tile')].find(tile => tile.querySelector('.l').textContent === 'Weight 30d')
+  expect.soft(weightChart.querySelector('.ctip').textContent).toContain('72.45 kg')
+  expect.soft(weightTile.querySelector('.v').textContent).toBe('+0.03 kg')
 })
 
 describe('Progreso → Salud', () => {

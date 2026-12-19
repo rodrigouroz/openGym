@@ -28,7 +28,7 @@ import { anchorsByWorkout, resolveSetRir } from '../lib/recovery.js'
 import { Button, Segmented, SelectRow } from '../components/ui.jsx'
 import { tappable } from '../lib/use-sheet-keyboard.js'
 import { hasCompletedWork, isWarmupRow } from '../lib/workout-model.js'
-import { civilDay, mergedBodyweight, shiftDay } from '../lib/health-metrics.js'
+import { civilDay, formatHealthWeight, mergedBodyweight, shiftDay } from '../lib/health-metrics.js'
 import { useHealthMetrics } from '../lib/useHealthMetrics.js'
 import Health from './Health.jsx'
 
@@ -455,6 +455,7 @@ function TrainingStats({ S, health, view, selector, search }) {
     .map(b => ({ t: b.t ?? new Date(b.d + 'T12:00:00').getTime(), y: b.w, d: b.d }))
   const bw30 = weights.filter(b => b.d >= monthFrom && b.d <= to)
   const bwDelta30 = bw30.length > 1 ? bw30[bw30.length - 1].w - bw30[0].w : null
+  const weightText = value => formatHealthWeight(value, dateLocale())
   const workouts = S.workouts
   const monthW = workouts.filter(w => workoutDay(w)?.slice(0, 7) === todayISO().slice(0, 7)).length
 
@@ -661,7 +662,7 @@ function TrainingStats({ S, health, view, selector, search }) {
       <div className="tile"><div className="l"><Icon name="dumbbell" />{t('Workouts')}</div><div className="v">{workouts.length}</div></div>
       <div className="tile"><div className="l"><Icon name="calendar" />{t('This month')}</div><div className="v">{monthW}</div></div>
       <div className="tile"><div className="l"><Icon name="flame" />{t('Week streak')}</div><div className="v">{streakWeeks(S)}</div></div>
-      <div className="tile"><div className="l"><Icon name="scale" />{t('Weight 30d')}</div><div className="v" style={{ fontSize: 22, color: bwDelta30 === null ? 'inherit' : bwDeltaColor(bwDelta30, bw30.at(-1).w) }}>{bwDelta30 === null ? '–' : (bwDelta30 > 0 ? '+' : '') + fmtNum(bwDelta30) + ' ' + S.unit}</div></div>
+      <div className="tile"><div className="l"><Icon name="scale" />{t('Weight 30d')}</div><div className="v" style={{ fontSize: 22, color: bwDelta30 === null ? 'inherit' : bwDeltaColor(bwDelta30, bw30.at(-1).w) }}>{bwDelta30 === null ? '–' : (bwDelta30 > 0 ? '+' : '') + weightText(bwDelta30) + ' ' + S.unit}</div></div>
 
     </div>
 
@@ -707,7 +708,7 @@ function TrainingStats({ S, health, view, selector, search }) {
         </div>
         <Segmented className="seg-range" value={range} onChange={setRange}
           options={rangeOptions()} />
-        <div className="chart"><LineChart points={bwPts} h={160} unit={S.unit} goal={S.targetW} /></div>
+        <div className="chart"><LineChart points={bwPts} h={160} unit={S.unit} goal={S.targetW} formatValue={weightText} /></div>
         {/* every weigh-in, week by week with its average (Discord 'Weight') */}
         {weights.length > 0 && <div className="row" style={{ justifyContent: 'flex-end', marginTop: 4 }}>
           <Button size="sm" variant="ghost" trailingIcon="chevronRight" onClick={weighInsSheet}>{t('All weigh-ins')}</Button>
