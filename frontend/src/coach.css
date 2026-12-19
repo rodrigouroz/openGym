@@ -189,6 +189,18 @@
 .send:disabled{opacity:.3}
 .composer-cap{max-width:560px;margin:4px auto 0;text-align:center;font-size:11px;color:var(--label-3)}
 
+@media not all and (min-width:1000px){
+  .ob-foot{bottom:10px}
+  body.resting .ob-foot{bottom:var(--app-bottom-space)}
+
+  /* Chat has no tabs and its fixed composer can include quick actions and a usage caption. */
+  body:has(.chat){--chat-clearance:calc(100px + var(--sab))}
+  #app-scroll:has(.chat){scroll-padding-bottom:calc(var(--app-bottom-space) + var(--chat-clearance))}
+  .chat{padding-bottom:var(--chat-clearance)}
+  body:has(.chat) #timer{bottom:calc(32px + var(--chat-clearance))}
+  body.resting #app-scroll:has(.chat) ~ #toast{bottom:calc(110px + var(--chat-clearance))}
+}
+
 /* menu sheet rows reuse .lrow; the cadence sub-sheet reuses Section */
 .chat-menu .lrow-t{font-size:17px}
 

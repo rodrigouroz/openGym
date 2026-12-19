@@ -28,6 +28,7 @@ import { durationSheet } from '../components/DurationWheel.jsx'
 import { REST_MAX, fmtRest } from '../lib/duration.js'
 import { startFlow, exercisePicker, exConfigSheet, exerciseDetailSheet, finishWorkout, exitWorkoutEdit, workoutCompleteSheet, confirmSheet, exerciseNoteSheet, sessionNoteSheet, renameWorkoutSheet, swapActiveWorkoutExercise, barWeightSheet, menuSheet, effortPickerSheet, exerciseHistorySheet, addRoutineToSessionSheet, finishWorkoutSheet } from '../sheets.jsx'
 import { afterScrollRestore, scrollRestorePending } from '../components/Modals.jsx'
+import { getScrollPosition, setScrollPosition } from '../lib/page-scroll.js'
 import { effortColor } from '../lib/effort.js'
 import Elapsed from '../components/Elapsed.jsx'
 import Icon from '../components/Icon.jsx'
@@ -141,12 +142,12 @@ function ExerciseBlock({ entryIdx, compact, dense, editing, still, preview, onTo
   const mediaButton = useRef(null)
   const mediaScroll = useRef(null)
   const toggleMedia = () => {
-    mediaScroll.current = window.scrollY
+    mediaScroll.current = getScrollPosition()
     setExpandedEntry(expanded ? null : mediaKey)
   }
   useLayoutEffect(() => {
     if (mediaScroll.current == null) return
-    window.scrollTo({ top: mediaScroll.current, behavior: 'instant' })
+    setScrollPosition(mediaScroll.current)
     mediaButton.current?.focus({ preventScroll: true })
     mediaScroll.current = null
   }, [expanded])
@@ -929,7 +930,7 @@ export function removeActiveExercise(idx) {
   }, true)
 }
 
-// Whether a set row sits wholly between the fixed bars at the top and at the bottom: the status bar
+// Whether a set row sits wholly between the bars at the top and at the bottom: the status bar
 // and the connection bar above, the tab bar and the rest or hold bar below. The Cards header
 // scrolls with the page, so it takes nothing off the top, and a row is short enough to be all in
 // or all out.
@@ -1121,7 +1122,7 @@ function ActiveWorkout() {
     // A run the marker did not cause, with a sheet closing in the same tap, never scrolled: the
     // restore undid it. Keep that by not asking at all. Asking after the restore and then judging
     // the row would centre a first row that a tall first block (a note, "Last time", the
-    // progression line) pushes partly under the tab bar, and scroll the header away.
+    // progression line) pushes partly out of view, and scroll the header away.
     if (!moved && scrollRestorePending()) return
     // Rating the set (RIR or RPE, one picker) closes the sheet and ticks the set in one tap, and
     // the sheet's un-pin puts the page back where it stood, now and once more a frame later

@@ -70,6 +70,16 @@ describe('viewport guard', () => {
     expect(w.scrollTo).toHaveBeenCalledWith(0, 0)
   })
 
+  it('does not use the mobile content position to realign a genuinely displaced viewport', () => {
+    const page = { scrollTop: 370 }
+    const w = fakeWindow({ offsetTop: 190 })
+    w.document.getElementById = vi.fn(() => page)
+    expect(realign(w)).toBe(true)
+    expect(w.scrollTo).toHaveBeenCalledWith(0, 0)
+    expect(w.document.getElementById).not.toHaveBeenCalled()
+    expect(page.scrollTop).toBe(370)
+  })
+
   it('unpins the body for one scroll when a sheet has it fixed, and pins it back where it was', () => {
     const bodyStyle = { position: 'fixed', top: '-240px' }
     const w = fakeWindow({ offsetTop: 190, scrollY: 0, bodyStyle })

@@ -165,18 +165,9 @@ button,.chip,.tile,.item,.wday,.cal-d,.swatch,.hm-c,.lrow,.seg button,.stp butto
 
 /* ---------------------------------------------------------------- layout -- */
 #app{
-  padding:calc(var(--sat) + var(--conn) + 8px) var(--pad) calc(88px + var(--sab));
+  padding:calc(var(--sat) + var(--conn) + 8px) var(--pad) 0;
   max-width:560px;margin:0 auto;
 }
-/* Android 15 with the keyboard up: room to scroll the last field on a page above the keys.
-   The tab bar stays where it is, under the keyboard, rather than riding up on it. */
-:root[data-native-kb] #app,:root[data-native-kb] body.resting #app,:root[data-native-kb] body.no-tabbar.resting #app{padding-bottom:calc(88px + var(--native-kb))}
-/* Keep the last workout controls clear of the mobile overlays without adding a second
-   screenful of blank scroll space. The stacked rest timer needs the larger reserve. */
-body.resting #app{padding-bottom:calc(166px + var(--sab))}
-/* The workout screen has no tab bar (App.jsx): only the docked rest bar, when it is there. */
-body.no-tabbar #app{padding-bottom:calc(24px + var(--sab))}
-body.no-tabbar.resting #app{padding-bottom:calc(96px + var(--sab))}
 .workout-end-spacer{height:0}
 @keyframes viewfade{from{opacity:0;transform:translateY(4px)}to{opacity:1;transform:none}}
 @keyframes og-spin{to{transform:rotate(360deg)}}
@@ -390,11 +381,10 @@ h4.sec{
 /* Nearly opaque, and deliberately so. At the old 72% the page read straight through the bar
    and the labels had to compete with whatever was scrolling behind them — nobody needs to read
    the content under a navigation bar. 94% keeps a hint of movement behind the glass without
-   letting text through. The blur is also down from 24px to 10px: this is a fixed element, so
-   the WebView recomposites the blurred region on every scroll frame, and on Android that is
-   the single most expensive thing on the screen. See @supports below for the no-blur case. */
+   letting text through. The blur is also down from 24px to 10px to reduce recompositing
+   in the WebView. See @supports below for the no-blur case. */
 #tabbar{
-  position:fixed;inset-inline-start:0;inset-inline-end:0;bottom:0;z-index:50;
+  z-index:50;
   display:flex;justify-content:space-around;align-items:flex-end;
   padding:7px 6px calc(6px + var(--sab));
   background:color-mix(in srgb,var(--bg-el) 94%,transparent);
@@ -1964,6 +1954,33 @@ button.wl-summary{width:100%;padding:0 0 10px;text-align:start;border-radius:var
   :root[data-theme="light"] .today-row:hover{background:color-mix(in srgb,var(--surface-2),var(--surface-3) 85%)}
 }
 
+/* ---------------------------------------------------- mobile (<1000px) --- */
+@media not all and (min-width:1000px){
+  html,body,#root{height:100vh;height:100dvh;overflow:hidden}
+  #root{display:flex;flex-direction:column}
+
+  /* The tab bar already takes about 58px plus the safe area out of the scrollport. */
+  body{--app-bottom-space:32px}
+  body.resting{--app-bottom-space:108px}
+  body.no-tabbar{--app-bottom-space:calc(24px + var(--sab))}
+  body.no-tabbar.resting{--app-bottom-space:calc(96px + var(--sab))}
+  /* On Android 15 the keyboard covers the viewport without resizing it. Keep enough
+     scroll room above the keys without moving the tab bar. */
+  :root[data-native-kb] body{--app-bottom-space:calc(88px + var(--native-kb))}
+  #app{padding-bottom:var(--app-bottom-space)}
+  #app-scroll{
+    flex:1;min-height:0;width:100%;
+    overflow:hidden auto;overscroll-behavior-y:none;
+    scroll-padding-bottom:var(--app-bottom-space);
+  }
+  #app-scroll.app-scroll-locked{overflow:hidden}
+
+  #tabbar{position:relative;flex:none}
+  .pp-cta{bottom:24px}
+  body.resting .pp-cta{bottom:var(--app-bottom-space)}
+  body.resting:not(.no-tabbar) #toast{bottom:calc(166px + var(--sab))}
+}
+
 /* --------------------------------------------------- desktop (≥1000px) --- */
 .cols{display:block}
 @media (min-width:1000px){
@@ -1972,6 +1989,7 @@ button.wl-summary{width:100%;padding:0 0 10px;text-align:start;border-radius:var
   body.resting #app{padding-bottom:calc(220px + var(--sab))}
   body.no-tabbar #app{padding-bottom:calc(40px + var(--sab))}
   body.no-tabbar.resting #app{padding-bottom:calc(130px + var(--sab))}
+  :root[data-native-kb] #app,:root[data-native-kb] body.resting #app,:root[data-native-kb] body.no-tabbar.resting #app{padding-bottom:calc(88px + var(--native-kb))}
   .workout-end-spacer{height:40px}
   .cols{display:grid;grid-template-columns:1fr 1fr;gap:14px;align-items:start}
   .cols>*{min-width:0}
@@ -1986,7 +2004,7 @@ button.wl-summary{width:100%;padding:0 0 10px;text-align:start;border-radius:var
   .tiles{grid-template-columns:repeat(4,1fr)}
   .cols .tiles,.center .tiles{grid-template-columns:1fr 1fr}   /* a 300px dialog has no room for four */
   #tabbar{
-    left:50%;right:auto;bottom:16px;transform:translateX(-50%);width:520px;
+    position:fixed;left:50%;right:auto;bottom:16px;transform:translateX(-50%);width:520px;
     border:var(--hair) solid var(--sep-op);border-radius:var(--r-xl);
     padding:7px 10px 9px;box-shadow:0 12px 40px -10px rgba(0,0,0,.5);
   }

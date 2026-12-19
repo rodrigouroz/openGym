@@ -1,6 +1,7 @@
 import { useEffect, useLayoutEffect, useRef } from 'react'
 import { useUI } from '../store/useUI.js'
 import { keyboardOpen } from '../lib/viewport-guard.js'
+import { DESKTOP_QUERY, getScrollHost, getScrollPosition, isPageLocked, SCROLL_LOCK_CLASS, setScrollPosition } from '../lib/page-scroll.js'
 
 // Putting the page back after a sheet closes takes up to three goes (see the un-pin below): now,
 // next frame, and once the keyboard's dismiss animation is over. Anything else that wants to
@@ -20,28 +21,61 @@ let restoreUntil = 0
 // rounds it to 100 ms) a deadline read in that callback can still look a few ms away, and a waiter
 // would then sit in the queue with nothing left to run it.
 let closes = 0
+let mobileClose = 0
 let waiting = []
 export function afterScrollRestore(fn) {
   if (!(restoreUntil - Date.now() > 0)) { fn(); return () => {} }
   waiting.push(fn)
   return () => { waiting = waiting.filter(x => x !== fn) }
 }
-// Whether that sequence is still running, for a scroll that would rather not happen at all than
-// come after it: the superset card's scroll when the marker did not move (views/Workout.jsx) used
-// to be undone by the restore on the spot, and skipping it keeps that exactly.
-export const scrollRestorePending = () => restoreUntil - Date.now() > 0
+// Suppress a workout card's automatic scroll on a sheet-close commit even when mobile has
+// nothing to restore. A real marker move still uses afterScrollRestore and runs immediately.
+export const scrollRestorePending = () => !!mobileClose || restoreUntil - Date.now() > 0
 // Called by the last re-assert of close number `close`, once it has had its say. Two reasons to
 // leave the queue alone and let a later re-assert take it: a second sheet closed inside this window
 // (its own last re-assert drains it), or the page is pinned again behind a newly opened sheet,
 // where a scroll would be meaningless; that sheet's own un-pin comes with a fresh sequence.
 const drainScrollRestore = close => {
-  if (!close || close !== closes || document.body.style.position === 'fixed') return
+  if (!close || close !== closes || isPageLocked()) return
   restoreUntil = 0
   const queue = waiting
   waiting = []
   for (const fn of queue) {
     try { fn() } catch (e) { /* one caller must not keep the others waiting */ }
   }
+}
+
+function restoreWindowScroll(y, close, desktop, lockedAt) {
+  if (location.href !== lockedAt) {
+    drainScrollRestore(close)
+    return
+  }
+  window.scrollTo(0, y)
+  if (!close) return
+  restoreUntil = Date.now() + RESTORE_MS
+  let anchored = false
+  const onAnchor = () => { anchored = true }
+  const canRestore = () => close === closes && !anchored && location.href === lockedAt &&
+    getScrollHost() === window && !isPageLocked()
+  // Re-assert once after layout and, if necessary, after the keyboard dismiss animation.
+  const frame = window.requestAnimationFrame?.(() => { if (canRestore()) window.scrollTo(0, y) })
+  const hadKeyboard = keyboardOpen()
+  const finish = () => {
+    window.removeEventListener('workout-scroll-anchor', onAnchor)
+    desktop?.removeEventListener?.('change', onBreakpoint)
+    drainScrollRestore(close)
+  }
+  const onBreakpoint = () => {
+    window.cancelAnimationFrame?.(frame)
+    window.clearTimeout(timer)
+    finish()
+  }
+  const timer = window.setTimeout(() => {
+    if (hadKeyboard && canRestore()) window.scrollTo(0, y)
+    finish()
+  }, RESTORE_MS)
+  window.addEventListener('workout-scroll-anchor', onAnchor, { once: true })
+  desktop?.addEventListener?.('change', onBreakpoint)
 }
 
 // One bottom sheet (or centered dialog) with swipe-to-dismiss.
@@ -221,50 +255,59 @@ export default function Modals() {
     // sheet owns the screen now; a field inside the sheet (the picker search) is left alone.
     const a = document.activeElement
     if (a && (a.tagName === 'INPUT' || a.tagName === 'TEXTAREA' || a.isContentEditable) && !a.closest?.('#modal-root')) a.blur?.()
-    const y = window.scrollY || 0
+    const desktop = window.matchMedia?.(DESKTOP_QUERY)
+    const lockedAt = location.href
     const b = document.body.style
-    b.position = 'fixed'; b.top = -y + 'px'; b.left = '0'; b.right = '0'; b.width = '100%'
+    let host = getScrollHost()
+    let mobileY = 0
+    const rememberMobilePosition = () => {
+      if (getScrollHost() === host) mobileY = getScrollPosition(host)
+    }
+    const lock = y => {
+      if (host === window) {
+        b.position = 'fixed'; b.top = -y + 'px'; b.left = '0'; b.right = '0'; b.width = '100%'
+      } else {
+        host.classList.add(SCROLL_LOCK_CLASS)
+        mobileY = y
+        host.addEventListener('scroll', rememberMobilePosition, { passive: true })
+        window.addEventListener('workout-scroll-anchor', rememberMobilePosition)
+      }
+    }
+    const unlock = () => {
+      if (host === window) b.position = b.top = b.left = b.right = b.width = ''
+      else {
+        host.removeEventListener('scroll', rememberMobilePosition)
+        window.removeEventListener('workout-scroll-anchor', rememberMobilePosition)
+        host.classList.remove(SCROLL_LOCK_CLASS)
+      }
+    }
+    const pinnedY = () => -(parseFloat(b.top) || 0)
+    const onBreakpoint = () => {
+      const nextHost = getScrollHost()
+      if (nextHost === host) return
+      // The mobile scroll range may already have collapsed under the desktop CSS.
+      const y = host === window ? pinnedY() : mobileY
+      unlock()
+      host = nextHost
+      lock(y)
+      if (host !== window) setScrollPosition(y, host)
+    }
+    lock(getScrollPosition(host))
+    desktop?.addEventListener?.('change', onBreakpoint)
     return () => {
-      // A workout layout change can move the anchor while this sheet is open.
-      const restoreY = -(parseFloat(b.top) || 0)
-      b.position = b.top = b.left = b.right = b.width = ''
-      // Tell anything that scrolls for its own reasons how long this will go on (afterScrollRestore),
-      // but only when a sheet really did close. React StrictMode runs this cleanup immediately after
-      // the effect when Modals mounts with a sheet already up, and arming the window there would make
-      // anything waiting on the restore wait RESTORE_MS for a page nobody is putting back: late in
-      // dev, on time in production. In production this cleanup runs on the close path alone.
+      desktop?.removeEventListener?.('change', onBreakpoint)
+      const y = pinnedY()
+      unlock()
+      // StrictMode also cleans up an open sheet. Only a real close starts the handoff.
       const close = useUI.getState().sheets.length ? 0 : ++closes
-      if (close) restoreUntil = Date.now() + RESTORE_MS
-      window.scrollTo(0, restoreY)
-      // iOS scrolls asynchronously; a restore issued in the same task as the un-pin can be applied
-      // a frame late or against the still-short layout. Say it once more on the next frame.
-      if (typeof window.requestAnimationFrame === 'function') window.requestAnimationFrame(() => { if (document.body.style.position !== 'fixed') window.scrollTo(0, restoreY) })
-      // If the sheet closed with the keyboard still up (tap "+" in the picker, then finish),
-      // iOS scrolls the page again while the keyboard dismisses — after the line above ran.
-      // Ask once more when that animation is over. The window-level guard in
-      // lib/viewport-guard.js covers the keyboard closing while a sheet stays open.
-      // This last one also hands the page over to anything that has been waiting for the sequence
-      // to finish (afterScrollRestore), in this same callback, right after its own scrollTo, so a
-      // scroll of someone else's cannot be undone by a re-assert still to come.
-      //
-      // The re-assert itself is for the keyboard case only: without one there is nothing to undo,
-      // and a late restore would overwrite a scroll the page behind made on purpose because the
-      // sheet closed — the workout list going to the current exercise after ⋯ → Layout → List
-      // (issue #224). At this point the sheet's field is already out of the DOM but the keyboard
-      // has not started to go, so the visual viewport still tells the truth. The timer is armed
-      // either way, because the hand-over is the only thing that drains the queue.
-      //
-      // A workout list that collapsed a finished exercise while the sheet was up has already put
-      // its own anchor back (WorkoutScrollAnchor); it says so, and the re-assert stands down.
-      const hadKeyboard = keyboardOpen()
-      let anchored = false
-      const onAnchor = () => { anchored = true }
-      window.addEventListener('workout-scroll-anchor', onAnchor, { once: true })
-      window.setTimeout(() => {
-        window.removeEventListener('workout-scroll-anchor', onAnchor)
-        if (hadKeyboard && !anchored && document.body.style.position !== 'fixed') window.scrollTo(0, restoreY)
+      if (host === window) restoreWindowScroll(y, close, desktop, lockedAt)
+      else if (close) {
+        mobileClose = close
+        const clear = () => { if (mobileClose === close) mobileClose = 0 }
+        if (window.requestAnimationFrame) window.requestAnimationFrame(clear)
+        else queueMicrotask(clear)
         drainScrollRestore(close)
-      }, RESTORE_MS)
+      }
     }
   }, [sheets.length > 0])
 

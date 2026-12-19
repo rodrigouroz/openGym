@@ -22,7 +22,9 @@ beforeEach(() => {
   dom.scrollTo = vi.fn(({ top }) => { scrollY = top })
   dom.Element.prototype.getBoundingClientRect = function () {
     if (this.className === 'whdr') return { top: 0, bottom: 80 }
-    const offset = document.body.style.position === 'fixed' ? parseFloat(document.body.style.top) : -window.scrollY
+    const page = document.getElementById('app-scroll')
+    const offset = page ? page.getBoundingClientRect().top - page.scrollTop
+      : document.body.style.position === 'fixed' ? parseFloat(document.body.style.top) : -window.scrollY
     const top = Number(this.dataset.top || 0) + offset + (parseFloat(this.style.marginTop) || 0)
     return { top, bottom: top + Number(this.dataset.height || 0) }
   }
@@ -114,4 +116,27 @@ it('cancels an older sheet correction when restoring the workout anchor', async 
   await render('', [['0', 100, 700], ['1', 800, 650]])
   await render('0', [['0', 100, 200], ['1', 300, 650]])
   expect(cancel).toHaveBeenCalledOnce()
+})
+
+it('keeps a visible anchor in the smaller mobile viewport while locked near the end', async () => {
+  dom.matchMedia = () => ({ matches: false })
+  container.id = 'app-scroll'
+  container.className = 'app-scroll-locked'
+  container.getBoundingClientRect = () => ({ top: 110, bottom: 410 })
+  Object.defineProperties(container, {
+    clientHeight: { get: () => 300 },
+    scrollHeight: { get: height },
+    scrollTop: {
+      get: () => Math.min(scrollY, Math.max(0, height() - 300)),
+      set: y => { scrollY = y },
+    },
+  })
+  // The surviving third tile is inside the window but below the internal scrollport.
+  await render('', [['0', 700, 200], ['1', 900, 210], ['2', 1110, 50]], 1200)
+  const top = tileTop('1')
+  await render('0', [['0', 700, 50], ['1', 750, 0.5], ['2', 960, 50]], 940)
+  expect(tileTop('1')).toBe(top)
+  expect(container.scrollTop).toBe(650)
+  expect(container.firstChild.style.paddingBottom).toBe('10px')
+  expect(window.scrollTo).not.toHaveBeenCalled()
 })
