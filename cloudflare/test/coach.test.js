@@ -5,6 +5,8 @@ import { execFileSync } from 'node:child_process';
 import { createStorage } from '../storage.js';
 import { createCoach } from '../coach.js';
 import { workersAI, MODEL } from '../ai.js';
+import { createAIBudget } from '../budget.js';
+import { PRICE_VALID_UNTIL } from '../pricing.js';
 import { reviewState as sampleState } from '../../api/test/helpers.mjs';
 
 function setup(t, mode = '') {
@@ -24,7 +26,8 @@ function setup(t, mode = '') {
       input: input.messages.map(m => m.content).join('\n\n'), encoding: 'utf8', env: { ...process.env, FIXTURE_MODE: mode }
     }) };
   } };
-  const make = () => createCoach({ fs, env: { DATA_DIR: '/data', AI: ai, COACH_AI_BUDGET_USD: '5' }, defer() {} });
+  const env = { DATA_DIR: '/data', AI: ai, COACH_AI_BUDGET_USD: '5' };
+  const make = () => createCoach({ fs, env, defer() {}, budget: createAIBudget(fs, env, () => PRICE_VALID_UNTIL - 1) });
   let coach = make();
   coach.cfgStore.save({ enabled: true, provider: 'workers-ai', maxOutputTokens: 4096, models: { 'workers-ai': '@cf/deepseek-ai/deepseek-r1-distill-qwen-32b' } });
   const write = (id, state = sampleState()) => fs.writeFileSync('/data/state-' + id + '.json', JSON.stringify(state));

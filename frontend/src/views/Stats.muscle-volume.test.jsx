@@ -2,6 +2,7 @@
 import React, { act } from 'react'
 import { createRoot } from 'react-dom/client'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
+vi.mock('../lib/useHealthMetrics.js', () => ({ useHealthMetrics: () => ({ status: 'ready', data: null }) }))
 import Stats from './Stats.jsx'
 
 const NOW = new Date(2026, 8, 30, 12).getTime()

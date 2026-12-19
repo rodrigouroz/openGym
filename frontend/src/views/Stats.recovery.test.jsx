@@ -7,6 +7,7 @@ import { EXIDX } from '../lib/exercises.js'
 import { MUSCLES, levelsOf } from '../lib/muscles.js'
 import { FATIGUE_STATES, STRENGTH_FLOOR, fatigueHalfLifeOf, FATIGUE_SETS_PER_UNIT } from '../lib/recovery.js'
 import { fatigueStateOf } from '../lib/recovery-view.js'
+import { HEALTH_CACHE_KEY, loadHealthMetrics } from '../lib/health-metrics.js'
 import Stats from './Stats.jsx'
 import Modals from '../components/Modals.jsx'
 import { bindUI } from '../components/ui.jsx'
@@ -22,6 +23,7 @@ const mocks = vi.hoisted(() => ({
   charts: [],
   mapMounts: 0,
   exerciseHistorySheet: vi.fn(),
+  healthApi: vi.fn().mockRejectedValue(new Error('unavailable')),
   S: {
     unit: 'kg', body: 'male', effort: 'rir', targetW: null,
     bodyweight: [], routines: [], workouts: [],
@@ -31,6 +33,7 @@ const mocks = vi.hoisted(() => ({
 vi.mock('../store/useStore.js', () => ({
   useStore: selector => selector({ S: mocks.S }),
 }))
+vi.mock('../lib/api.js', async importOriginal => ({ ...await importOriginal(), api: mocks.healthApi }))
 vi.mock('react-router-dom', () => ({ useNavigate: () => () => {} }))
 vi.mock('../sheets.jsx', () => ({
   bwSheet: () => {}, goalSheet: () => {}, calendarSheet: () => {}, workoutDetailSheet: () => {},
@@ -226,6 +229,42 @@ afterEach(async () => {
 })
 
 describe('Stats muscle recovery view runtime', () => {
+  it('uses cached Janus weight for the display chart without changing fatigue or strength', async () => {
+    resetFixture([workout('bodyweight', BASE_NOW - DAY, [
+      entry('0001', [{ done: true, w: 0, r: 10 }, { done: true, w: 30, r: 6 }]),
+    ])])
+    const manual = [{ d: '2026-01-20', w: 70 }]
+    mocks.S.bodyweight = manual
+    const cachedAt = new Date(BASE_NOW).toISOString()
+    const janus = { d: '2026-01-22', kg: 150 }
+    localStorage.setItem(HEALTH_CACHE_KEY, JSON.stringify({
+      cachedAt,
+      data: { ok: true, status: 'ok', generatedAt: cachedAt, timezone: 'UTC', daily: [],
+        body: { weight: [janus], latestWeight: janus, bodyFat: [] } },
+    }))
+    mocks.healthApi.mockRejectedValueOnce(new Error('offline'))
+    try {
+      await mountStats()
+      await act(async () => { await loadHealthMetrics() })
+      expect(mocks.charts.some(chart => chart.points?.some(point => point.y === 150))).toBe(true)
+      await click(viewButton('Fatigue'))
+      const fatigue = lastMap().load
+      await click(viewButton('Strength'))
+      const strength = lastMap().load
+
+      mocks.charts.length = 0
+      mocks.healthApi.mockRejectedValueOnce(Object.assign(new Error('forbidden'), { status: 403 }))
+      await act(async () => { await loadHealthMetrics({ force: true }) })
+      expect(mocks.charts.findLast(chart => Object.hasOwn(chart, 'goal')).points.map(point => point.y)).toEqual([70])
+      expect(lastMap().load).toEqual(strength)
+      await click(viewButton('Fatigue'))
+      expect(lastMap().load).toEqual(fatigue)
+      expect(mocks.S.bodyweight).toEqual([{ d: '2026-01-20', w: 70 }])
+    } finally {
+      localStorage.removeItem(HEALTH_CACHE_KEY)
+    }
+  })
+
   it('dispatches real clicks through Balance, Fatigue, and Strength and preserves selection', async () => {
     await mountStats()
     expectPressed(viewButton('Muscles'))

@@ -61,6 +61,8 @@ import { moveWorkout, sameWorkout, startTimeOf, durationMinOf, setWorkoutDuratio
 import { editCompletedSession, editLeftEmpty, editedRecord, editChangesNothing } from './lib/session-edit.js'
 import { stampWorkout } from './lib/sync-merge.js'
 import { weeklyWeights } from './lib/bodyweight.js'
+import { formatHealthWeight, mergedBodyweight } from './lib/health-metrics.js'
+import { useHealthMetrics } from './lib/useHealthMetrics.js'
 import { workoutText } from './lib/workout-text.js'
 import { workoutCardModel, layoutWorkoutCard, drawWorkoutCard, viewAspect, CARD_FONT } from './lib/workout-card.js'
 import { copyText } from './lib/clipboard.js'
@@ -298,7 +300,7 @@ function BwSheet({ required, onDone, close }) {
   const bw = lastBW(st)
   const [v, setV] = useState(bw ? bw.w : 70)
   const save = () => {
-    const n = Math.round((v || 0) * 10) / 10
+    const n = Math.round((v || 0) * 100) / 100
     if (!n || n <= 0) { toast(t('Enter a valid weight')); return }
     if (bwTooHeavy(n, unit)) return
     update(s => {
@@ -348,20 +350,23 @@ export function bwSheet(opts = {}) {
   return h
 }
 
-// One weigh-in with its delete button, in the log sheet's recent three and in the full list.
-// The full list asks first (`confirm`): it is months of history scrolled through on a phone, and a
-// stray tap on one of its trash buttons took a past weigh-in with nothing to bring it back. The log
-// sheet's three are the ones just typed, where taking back a typo in one tap is the point.
 function WeighInRow({ b, unit, confirm = false }) {
+  const weight = formatHealthWeight(b.w, dateLocale())
   const delEntry = () => update(s => { s.bodyweight = s.bodyweight.filter(x => x.d !== b.d) })
   const ask = () => confirmSheet({
-    title: t('Delete weigh-in?'), message: `${fmtDate(b.d, true)} · ${fmtNum(b.w)} ${unit}`,
+    title: t('Delete weigh-in?'), message: `${fmtDate(b.d, true)} · ${weight} ${unit}`,
     confirmText: t('Delete'), danger: true, onConfirm: delEntry,
   })
   return <div className="row between" style={{ padding: '9px 2px', borderBottom: '1px solid var(--sep)' }}>
-    <span className="small muted">{fmtDate(b.d, true)}</span>
-    <span className="row" style={{ gap: 12 }}><b>{fmtNum(b.w)} {unit}</b>
-      <button className="iconbtn" style={{ width: 32, height: 30, borderRadius: 8, fontSize: 15, color: 'var(--red)' }} onClick={confirm ? ask : delEntry} aria-label={t('Delete weigh-in')}><Icon name="trash" /></button></span>
+    <span className="small muted">
+      {fmtDate(b.d, true)}
+      {b.source === 'janus' && <> · {t('Janus (read-only)')}</>}
+      {b.source === 'manual' && <> · {t('Manual')}</>}
+    </span>
+    <span className="row" style={{ gap: 12 }}><b style={{ whiteSpace: 'nowrap' }}>{weight} {unit}</b>
+      {b.source !== 'janus' && <button className="iconbtn" style={{ width: 32, height: 30, borderRadius: 8, fontSize: 15, color: 'var(--red)' }}
+        onClick={confirm ? ask : delEntry} aria-label={t('Delete weigh-in')}><Icon name="trash" /></button>}
+    </span>
   </div>
 }
 
@@ -372,32 +377,36 @@ function WeighInRow({ b, unit, confirm = false }) {
 // hard to read. The weeks start on the profile's first day of the week.
 function WeighIns() {
   const st = useStore(s => s.S)
+  const { data } = useHealthMetrics()
   const ws = weekStartOf(st)
-  const weeks = useMemo(() => weeklyWeights(st.bodyweight, ws), [st.bodyweight, ws])
+  const weeks = useMemo(() => weeklyWeights(mergedBodyweight({ bodyweight: st.bodyweight, unit: st.unit }, data), ws),
+    [st.bodyweight, st.unit, data, ws])
   const points = useMemo(() => [...weeks].reverse()
     .map(w => ({ t: new Date(w.key + 'T12:00:00').getTime(), y: Math.round(w.avg * 100) / 100, d: w.key })), [weeks])
   const n = weeks.reduce((sum, w) => sum + w.n, 0)
-  if (!n) return <>
-    <h3>{t('Weigh-ins')}</h3>
-    <div className="empty"><div className="ico"><Icon name="scale" /></div>{t('No weigh-ins yet. Log your weight to start the curve.')}</div>
-  </>
+  const weightText = value => formatHealthWeight(value, dateLocale())
   return <>
-    <h3 style={{ marginBottom: 2 }}>{t('Weigh-ins')}</h3>
-    <div className="muted small" style={{ marginBottom: 10 }}>{tn('{0} weigh-in', '{0} weigh-ins', n)}</div>
-    <div className="chart"><LineChart points={points} h={140} unit={st.unit} goal={st.targetW} /></div>
-    <div className="small dim" style={{ marginTop: 6 }}>{t('Weekly average')}</div>
+    <div className="row between" style={{ alignItems: 'start', flexWrap: 'wrap', marginBottom: 10 }}>
+      <div>
+        <h3 style={{ marginBottom: 2 }}>{t('Weigh-ins')}</h3>
+        {n > 0 && <div className="muted small">{tn('{0} weigh-in', '{0} weigh-ins', n)}</div>}
+      </div>
+      <Button size="sm" icon="plus" style={{ minHeight: 44 }} onClick={() => bwSheet()}>{t('Log weight')}</Button>
+    </div>
+    {n > 0 ? <>
+      <div className="chart"><LineChart points={points} h={140} unit={st.unit} goal={st.targetW} formatValue={weightText} /></div>
+      <div className="small dim" style={{ marginTop: 6 }}>{t('Weekly average')}</div>
+    </> : <div className="empty"><div className="ico"><Icon name="scale" /></div>{t('No weigh-ins yet. Log your weight to start the curve.')}</div>}
     {weeks.map(w => {
-      // Only a change the display can show: at one decimal, 0.02 kg is "0", and an arrow over a
-      // zero says something moved when, as far as the screen goes, nothing did.
-      const moved = w.delta != null && fmtNum(Math.abs(w.delta)) !== fmtNum(0)
+      const moved = w.delta != null && weightText(Math.abs(w.delta)) !== weightText(0)
       return <div key={w.key} data-week={w.key}>
         <div className="row between" style={{ margin: '16px 2px 4px', gap: 8 }}>
           <span className="small" style={{ fontWeight: 600 }}>{t('Week of {0}', fmtDate(w.key))}</span>
           <span className="small row" style={{ gap: 8 }}>
             {moved && <span className="row" style={{ gap: 2, fontWeight: 500, color: bwDeltaColor(w.delta, w.avg) }}>
-              <Icon name={w.delta > 0 ? 'arrowUp' : 'arrowDown'} style={{ fontSize: 12 }} />{fmtNum(Math.abs(w.delta))}
+              <Icon name={w.delta > 0 ? 'arrowUp' : 'arrowDown'} style={{ fontSize: 12 }} />{weightText(Math.abs(w.delta))}
             </span>}
-            <span className="muted" style={{ whiteSpace: 'nowrap' }}>{t('Average {0}', fmtNum(w.avg) + ' ' + st.unit)}</span>
+            <span className="muted" style={{ whiteSpace: 'nowrap' }}>{t('Average {0}', weightText(w.avg) + ' ' + st.unit)}</span>
           </span>
         </div>
         <div className="list" style={{ gap: 0 }}>{w.entries.map(b => <WeighInRow key={b.d} b={b} unit={st.unit} confirm />)}</div>
@@ -720,11 +729,13 @@ function GoalSheet({ close }) {
     <WeightInput value={v} setValue={setV} unit={st.unit} />
     <div style={{ height: 14 }} />
     <Button variant="primary" onClick={() => {
-      const n = Math.round((v || 0) * 10) / 10
+      const n = Math.round((v || 0) * 100) / 100
       if (!n || n <= 0) { toast(t('Enter a valid weight')); return }
       if (bwTooHeavy(n, st.unit)) return
       update(s => { s.targetW = n }); close()
-      const b = lastBW(S()); toast(t('Goal set: {0}', fmtNum(n) + ' ' + st.unit) + (b ? ' (' + t('{0} to go', fmtNum(Math.abs(n - b.w))) + ')' : ''))
+      const b = lastBW(S()), locale = dateLocale()
+      toast(t('Goal set: {0}', formatHealthWeight(n, locale) + ' ' + st.unit)
+        + (b ? ' (' + t('{0} to go', formatHealthWeight(Math.abs(n - b.w), locale)) + ')' : ''))
     }}>{t('Save goal')}</Button>
     {st.targetW && <><div style={{ height: 8 }} /><Button variant="danger" onClick={() => { update(s => { s.targetW = null }); close(); toast(t('Goal removed')) }}>{t('Remove goal')}</Button></>}
   </>

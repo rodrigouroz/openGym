@@ -27,12 +27,13 @@ test('settles valid usage once; uncertain, out-of-bounds and corrupt usage never
   assert.equal(typeof b, 'string');
 });
 test('unconfigured, expired, unknown-model, legacy and corrupted budgets fail closed', () => {
-  for (const env of [{}, { COACH_AI_BUDGET_USD: '-1' }, { COACH_AI_BUDGET_USD: 'NaN' }]) assert.throws(() => createAIBudget(files(), env)(request));
+  const now = () => PRICE_VALID_UNTIL - 1;
+  for (const env of [{}, { COACH_AI_BUDGET_USD: '-1' }, { COACH_AI_BUDGET_USD: 'NaN' }]) assert.throws(() => createAIBudget(files(), env, now)(request));
   const fs = files(), env = { COACH_AI_BUDGET_USD: '5' };
   assert.throws(() => createAIBudget(fs, env, () => PRICE_VALID_UNTIL)(request));
-  assert.throws(() => createAIBudget(fs, env)({ ...request, model: 'unknown' }));
-  fs.writeFileSync('/data/coach-ai-budget.json', '{}'); assert.throws(() => createAIBudget(fs, env)(request), /Legacy/);
-  fs.writeFileSync('/data/coach-ai-ledger.json', '{invalid'); assert.throws(() => createAIBudget(fs, env)(request));
+  assert.throws(() => createAIBudget(fs, env, now)({ ...request, model: 'unknown' }));
+  fs.writeFileSync('/data/coach-ai-budget.json', '{}'); assert.throws(() => createAIBudget(fs, env, now)(request), /Legacy/);
+  fs.writeFileSync('/data/coach-ai-ledger.json', '{invalid'); assert.throws(() => createAIBudget(fs, env, now)(request));
 });
 test('rates conservatively cover both displayed token rates and neuron-based billing', () => {
   assert.ok(PRICES[MODEL].outputNano >= 443756 * 11 / 1000);

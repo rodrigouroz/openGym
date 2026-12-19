@@ -7,7 +7,14 @@ export class TestGym extends Gym {
       await new Promise(resolve => setTimeout(resolve, 100));
       return { response: { coach_contract: 1, nochange: true, reading: 'Synthetic fixture review.' } };
     } };
-    super(ctx, { ...env, AI: ai, COACH_AI_BUDGET_USD: '5' });
+    const now = Date.now;
+    try {
+      // The budget captures Date.now during construction. Alarms still use the real clock.
+      Date.now = () => env.TEST_PRICE_TIME;
+      super(ctx, { ...env, AI: ai, COACH_AI_BUDGET_USD: '5' });
+    } finally {
+      Date.now = now;
+    }
     ctx.storage.sql.exec('CREATE TABLE IF NOT EXISTS test_inferences (id INTEGER PRIMARY KEY)');
   }
   info() {

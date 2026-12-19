@@ -4,6 +4,7 @@
 // id and loaded nothing at all — so both entry points are pinned here.
 import React, { act } from 'react'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
+vi.mock('../lib/useHealthMetrics.js', () => ({ useHealthMetrics: () => ({ status: 'ready', data: null }) }))
 import { createRoot } from 'react-dom/client'
 import { useStore } from '../store/useStore.js'
 import { starterPlanSheet } from '../sheets.jsx'
