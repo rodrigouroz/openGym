@@ -19,8 +19,8 @@ function type(el, value) {
   el.dispatchEvent(new Event('input', { bubbles: true }))
 }
 
-function renderBw() {
-  bwSheet()
+function renderWeightSheet(open = bwSheet) {
+  open()
   const sheet = useUI.getState().sheets.at(-1)
   const host = document.createElement('div')
   document.body.appendChild(host)
@@ -46,7 +46,7 @@ describe('weight read-out is a typable field', () => {
   })
 
   it('shows the current weight in a decimal field with the unit beside it', () => {
-    const { input, host } = renderBw()
+    const { input, host } = renderWeightSheet()
     expect(input).toBeTruthy()
     expect(input.value).toBe('70')
     expect(input.getAttribute('inputmode')).toBe('decimal')
@@ -55,7 +55,7 @@ describe('weight read-out is a typable field', () => {
   })
 
   it('keeps a half-typed value on screen instead of clamping it, and moves the slider with it', () => {
-    const { input, slider } = renderBw()
+    const { input, slider } = renderWeightSheet()
     act(() => type(input, ''))
     expect(input.value).toBe('')
 
@@ -68,7 +68,7 @@ describe('weight read-out is a typable field', () => {
   })
 
   it('steps on from the typed value and saves what ends up on screen', () => {
-    const { input, button } = renderBw()
+    const { input, button } = renderWeightSheet()
     act(() => type(input, '82.5'))
     act(() => button('Increase by 0.1').click())
     expect(input.value).toBe('82.6')
@@ -81,7 +81,7 @@ describe('weight read-out is a typable field', () => {
   })
 
   it('lets a typed weight sit past the slider ceiling rather than cutting it off', () => {
-    const { input, slider, button } = renderBw()
+    const { input, slider, button } = renderWeightSheet()
     act(() => type(input, '320'))
     expect(input.value).toBe('320')
     expect(slider.getAttribute('aria-valuenow')).toBe('300')
@@ -90,11 +90,31 @@ describe('weight read-out is a typable field', () => {
     expect(useStore.getState().S.bodyweight[0].w).toBe(320)
   })
 
+  it('saves a manual weigh-in to two decimal places', () => {
+    const { input, button } = renderWeightSheet()
+    act(() => type(input, '72.45'))
+    act(() => button('Save').click())
+
+    expect(useStore.getState().S.bodyweight[0].w).toBe(72.45)
+  })
+
+  it('saves and confirms a weight goal to two decimal places', () => {
+    const toast = vi.fn()
+    useUI.setState({ toast })
+    useStore.setState(s => ({ S: { ...s.S, bodyweight: [{ d: '2026-10-19', w: 72.45 }] } }))
+    const { input, button } = renderWeightSheet(goalSheet)
+    act(() => type(input, '72.48'))
+    act(() => button('Save goal').click())
+
+    expect(useStore.getState().S.targetW).toBe(72.48)
+    expect(toast).toHaveBeenCalledWith('Goal set: 72.48 kg (0.03 to go)')
+  })
+
   // 9999 typed into the field saved, and the chart and goal lines read like it was real.
   it('refuses a typed weight no person has, says the limit, and keeps the sheet open', () => {
     const toast = vi.fn()
     useUI.setState({ toast })
-    const { input, button } = renderBw()
+    const { input, button } = renderWeightSheet()
     act(() => type(input, '9999'))
     act(() => button('Save').click())
     expect(useStore.getState().S.bodyweight).toHaveLength(0)
@@ -105,21 +125,15 @@ describe('weight read-out is a typable field', () => {
   it('the goal sheet refuses the same', () => {
     const toast = vi.fn()
     useUI.setState({ toast })
-    goalSheet()
-    const sheet = useUI.getState().sheets.at(-1)
-    const host = document.createElement('div')
-    document.body.appendChild(host)
-    const root = createRoot(host)
-    mounted.push(root)
-    act(() => root.render(sheet.render(() => useUI.getState().closeSheet(sheet.id))))
-    act(() => type(host.querySelector('.bw-read input'), '9999'))
-    act(() => [...host.querySelectorAll('button')].find(b => b.textContent.trim() === 'Save goal').click())
+    const { input, button } = renderWeightSheet(goalSheet)
+    act(() => type(input, '9999'))
+    act(() => button('Save goal').click())
     expect(useStore.getState().S.targetW ?? null).toBe(null)
     expect(toast).toHaveBeenCalledWith('That looks too heavy. Keep it at 700 kg or less.')
   })
 
   it('still refuses to save an empty field', () => {
-    const { input, button } = renderBw()
+    const { input, button } = renderWeightSheet()
     act(() => type(input, ''))
     act(() => button('Save').click())
     expect(useStore.getState().S.bodyweight).toHaveLength(0)

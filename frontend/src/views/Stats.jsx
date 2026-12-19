@@ -708,7 +708,7 @@ function TrainingStats({ S, health, view, selector, search }) {
         </div>
         <Segmented className="seg-range" value={range} onChange={setRange}
           options={rangeOptions()} />
-        <div className="chart"><LineChart points={bwPts} h={160} unit={S.unit} goal={S.targetW} formatValue={weightText} /></div>
+        <div className="chart"><LineChart points={bwPts} h={160} unit={S.unit} goal={S.targetW} formatValue={weightText} maxGapMs={3 * 86400000} /></div>
         {/* every weigh-in, week by week with its average (Discord 'Weight') */}
         {weights.length > 0 && <div className="row" style={{ justifyContent: 'flex-end', marginTop: 4 }}>
           <Button size="sm" variant="ghost" trailingIcon="chevronRight" onClick={weighInsSheet}>{t('All weigh-ins')}</Button>

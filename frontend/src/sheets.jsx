@@ -300,7 +300,7 @@ function BwSheet({ required, onDone, close }) {
   const bw = lastBW(st)
   const [v, setV] = useState(bw ? bw.w : 70)
   const save = () => {
-    const n = Math.round((v || 0) * 10) / 10
+    const n = Math.round((v || 0) * 100) / 100
     if (!n || n <= 0) { toast(t('Enter a valid weight')); return }
     if (bwTooHeavy(n, unit)) return
     update(s => {
@@ -729,11 +729,13 @@ function GoalSheet({ close }) {
     <WeightInput value={v} setValue={setV} unit={st.unit} />
     <div style={{ height: 14 }} />
     <Button variant="primary" onClick={() => {
-      const n = Math.round((v || 0) * 10) / 10
+      const n = Math.round((v || 0) * 100) / 100
       if (!n || n <= 0) { toast(t('Enter a valid weight')); return }
       if (bwTooHeavy(n, st.unit)) return
       update(s => { s.targetW = n }); close()
-      const b = lastBW(S()); toast(t('Goal set: {0}', fmtNum(n) + ' ' + st.unit) + (b ? ' (' + t('{0} to go', fmtNum(Math.abs(n - b.w))) + ')' : ''))
+      const b = lastBW(S()), locale = dateLocale()
+      toast(t('Goal set: {0}', formatHealthWeight(n, locale) + ' ' + st.unit)
+        + (b ? ' (' + t('{0} to go', formatHealthWeight(Math.abs(n - b.w), locale)) + ')' : ''))
     }}>{t('Save goal')}</Button>
     {st.targetW && <><div style={{ height: 8 }} /><Button variant="danger" onClick={() => { update(s => { s.targetW = null }); close(); toast(t('Goal removed')) }}>{t('Remove goal')}</Button></>}
   </>

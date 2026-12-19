@@ -1,21 +1,32 @@
-import { useLayoutEffect, useRef, useState } from 'react'
+import { Fragment, useLayoutEffect, useRef, useState } from 'react'
 import { fmtNum, fmtDate, MONTHS, isoOf } from '../lib/format.js'
 import { t } from '../lib/i18n.js'
 
 const W = 340   // viewBox width; the svg stretches to its container, height comes from `h`
+
+function splitAtGaps(points, maxGapMs) {
+  if (maxGapMs == null || points.length === 0) return [points]
+  const segments = [[points[0]]]
+  for (let i = 1; i < points.length; i++) {
+    if (points[i].t - points[i - 1].t > maxGapMs) segments.push([])
+    segments[segments.length - 1].push(points[i])
+  }
+  return segments
+}
 
 // points: [{ t: ms, y: num, d?: iso, m?: 0..1, note?: str }] sorted by t.
 //   m    marks the point — a second reading carried by the same dot (bigger and more solid =
 //        more of it). Used for effort on the weight curve, where the two belong on one line:
 //        the same weight with less left in the tank is not the same session.
 //   note extra text for that point's tooltip.
-// opts: { h, unit, color, axes, goal, invert, series, formatValue }
+// opts: { h, unit, color, axes, goal, invert, series, formatValue, maxGapMs }
 //   invert flips the y axis, for a scale that counts down as it gets harder (RIR). Without it
 //   a curve of reps-in-reserve reads upside down, with the hardest sets at the floor.
 //   series draws several lines instead of one: [{ points, color }] (issue #145, one per set
 //   number). `points` then only anchors the hover — one per date, its `note` the tooltip — and
 //   the y axis spans every series.
-export default function LineChart({ points, h = 150, unit = '', color = 'var(--acc)', axes = true, goal = null, invert = false, series = null, formatValue = fmtNum }) {
+//   maxGapMs breaks a line when the time between consecutive points exceeds this threshold.
+export default function LineChart({ points, h = 150, unit = '', color = 'var(--acc)', axes = true, goal = null, invert = false, series = null, formatValue = fmtNum, maxGapMs }) {
   const svgRef = useRef(null)
   const wrapRef = useRef(null)
   const tipRef = useRef(null)
@@ -50,7 +61,7 @@ export default function LineChart({ points, h = 150, unit = '', color = 'var(--a
   const H = h
   const P = { l: axes ? 34 : 8, r: 12, t: 10, b: axes ? 22 : 8 }
   const single = points.length === 1
-  const pts = single ? [points[0], points[0]] : points
+  const pts = single && maxGapMs == null ? [points[0], points[0]] : points
   const multi = Array.isArray(series) && series.length > 0
   const ys = multi ? series.flatMap(s => s.points.map(p => p.y)) : pts.map(p => p.y)
   let ymin = Math.min(...ys), ymax = Math.max(...ys)
@@ -101,7 +112,8 @@ export default function LineChart({ points, h = 150, unit = '', color = 'var(--a
     })
   }
 
-  const poly = pts.map(p => X(p.t).toFixed(1) + ',' + Y(p.y).toFixed(1)).join(' ')
+  const poly = segment => segment.map(p => X(p.t).toFixed(1) + ',' + Y(p.y).toFixed(1)).join(' ')
+  const segments = multi ? [] : splitAtGaps(pts, maxGapMs)
   const last = pts[pts.length - 1]
   const gid = 'g' + Math.round(t0 % 1e7) + '_' + H
   const hoverSource = single ? [points[0]] : points
@@ -141,16 +153,27 @@ export default function LineChart({ points, h = 150, unit = '', color = 'var(--a
         {multi ? series.map((s, k) => {
           const sw = 2 + (series.length - 1 - k) * 2.4
           return <g key={'s' + k}>
-            {s.points.length > 1 && <polyline points={s.points.map(p => X(p.t).toFixed(1) + ',' + Y(p.y).toFixed(1)).join(' ')}
-              fill="none" stroke={s.color} strokeWidth={sw} strokeLinejoin="round" strokeLinecap="round" />}
+            {splitAtGaps(s.points, maxGapMs).map((segment, i) => segment.length > 1 &&
+              <polyline key={i} points={poly(segment)}
+                fill="none" stroke={s.color} strokeWidth={sw} strokeLinejoin="round" strokeLinecap="round" />)}
             {s.points.map((p, i) => <circle key={i} cx={X(p.t)} cy={Y(p.y)} r={sw / 2 + 1.2} fill={s.color} />)}
           </g>
         }) : <>
-          <polygon points={`${P.l},${H - P.b} ${poly} ${X(last.t).toFixed(1)},${H - P.b}`} fill={`url(#${gid})`} />
-          <polyline points={poly} fill="none" stroke={color} strokeWidth="2.5" strokeLinejoin="round" strokeLinecap="round" />
+          {segments.map((segment, i) => {
+            if (segment.length < 2) return null
+            const line = poly(segment)
+            const left = maxGapMs == null ? P.l : X(segment[0].t).toFixed(1)
+            const right = X(segment[segment.length - 1].t).toFixed(1)
+            return <Fragment key={i}>
+              <polygon points={`${left},${H - P.b} ${line} ${right},${H - P.b}`} fill={`url(#${gid})`} />
+              <polyline points={line} fill="none" stroke={color} strokeWidth="2.5" strokeLinejoin="round" strokeLinecap="round" />
+            </Fragment>
+          })}
           {marked && pts.map((p, i) => (p.m == null ? null :
             <circle key={'m' + i} cx={X(p.t)} cy={Y(p.y)} r={2.4 + p.m * 3} fill={color} opacity={0.3 + p.m * 0.7} />))}
           <circle cx={X(last.t)} cy={Y(last.y)} r="4" fill={color} />
+          {segments.filter(segment => segment.length === 1).map(([p], i) => p !== last && p.m == null &&
+            <circle key={'gap' + i} cx={X(p.t)} cy={Y(p.y)} r="4" fill={color} />)}
         </>}
         {hover && <g>
           <line className="cvl" x1={hover.x} y1={P.t} x2={hover.x} y2={H - P.b} stroke="var(--label-3)" strokeWidth="1" strokeDasharray="3 3" />

@@ -111,3 +111,37 @@ describe('LineChart y axis', () => {
     expect(labels.some(l => /^[-\u2212]0$/.test(l))).toBe(false)
   })
 })
+
+describe('LineChart gaps', () => {
+  const points = [
+    point(2026, 10, 19, 74),
+    point(2026, 10, 22, 73),
+    point(2026, 12, 15, 72),
+    point(2026, 12, 16, 71),
+  ]
+
+  it('draws one continuous line and fill when no gap limit is set', () => {
+    renderChart(points)
+
+    const lines = container.querySelectorAll('polyline')
+    expect(lines).toHaveLength(1)
+    expect(lines[0].getAttribute('points').split(' ')).toHaveLength(4)
+    expect(container.querySelectorAll('polygon')).toHaveLength(1)
+    expect(container.querySelectorAll('circle')).toHaveLength(1)
+  })
+
+  it('splits both the line and its fill at gaps strictly longer than the limit', () => {
+    act(() => root.render(<LineChart points={points} axes={false} maxGapMs={3 * 86400000} />))
+
+    const lines = [...container.querySelectorAll('polyline')]
+      .map(line => line.getAttribute('points').split(' '))
+    const fills = [...container.querySelectorAll('polygon')]
+      .map(fill => fill.getAttribute('points').split(' '))
+    expect(lines.map(line => line.length)).toEqual([2, 2])
+    expect(fills.map(fill => fill.slice(1, -1))).toEqual(lines)
+    const x = coordinate => Number(coordinate.split(',')[0])
+    expect(fills.map(fill => x(fill[0]))).toEqual(lines.map(line => x(line[0])))
+    expect(fills.map(fill => x(fill.at(-1)))).toEqual(lines.map(line => x(line.at(-1))))
+    expect(x(lines[0].at(-1))).toBeLessThan(x(lines[1][0]))
+  })
+})
