@@ -3,6 +3,7 @@ import { StrictMode, act } from 'react'
 import { createRoot } from 'react-dom/client'
 import { HashRouter, Route, Routes, useLocation } from 'react-router-dom'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
+import { BodyCompositionCard } from '../components/HealthCards.jsx'
 import { HEALTH_CACHE_KEY, loadHealthMetrics, resetHealthMetrics } from '../lib/health-metrics.js'
 import { setLang } from '../lib/i18n.js'
 import { useHealthMetrics } from '../lib/useHealthMetrics.js'
@@ -81,6 +82,7 @@ afterEach(async () => {
   await act(async () => { root.unmount() })
   host.remove()
   S.bodyweight = []
+  delete S.targetW
   resetHealthMetrics()
   localStorage.clear()
   history.replaceState(null, '', '/')
@@ -91,6 +93,7 @@ afterEach(async () => {
 
 it('preserves hundredths in the Progreso bodyweight tooltip and 30-day change', async () => {
   S.bodyweight = [{ d: oldDay, w: 72.42 }]
+  S.targetW = 72.48
   history.replaceState(null, '', '/#/stats')
   await render(<HashRouter><Routes><Route path="/stats" element={<StatsRoute />} /></Routes></HashRouter>)
 
@@ -103,6 +106,13 @@ it('preserves hundredths in the Progreso bodyweight tooltip and 30-day change', 
   const weightTile = [...host.querySelectorAll('.tile')].find(tile => tile.querySelector('.l').textContent === 'Weight 30d')
   expect.soft(weightChart.querySelector('.ctip').textContent).toContain('72.45 kg')
   expect.soft(weightTile.querySelector('.v').textContent).toBe('+0.03 kg')
+  expect.soft(button('72.48')).toBeTruthy()
+  expect.soft(weightChart.querySelector('text[fill="var(--yellow)"]').textContent).toBe('72.48')
+})
+
+it('shows 0.03 kg remaining on Home at 72.45 kg with a 72.48 kg goal', async () => {
+  await render(<BodyCompositionCard S={{ ...S, targetW: 72.48 }} health={ready} />)
+  expect(host.querySelector('.health-weight-goal').textContent).toBe('Goal 72.48 kg · 0.03 kg to gain')
 })
 
 describe('Progreso → Salud', () => {
@@ -155,6 +165,31 @@ describe('Progreso → Salud', () => {
     expect(section('Sleep').textContent).toContain('1 night with data')
     expect(section('Janus synchronization').querySelectorAll('.health-sync-row')).toHaveLength(7)
     expect(section('Janus synchronization').textContent).toContain('Calculated through')
+  })
+
+  it('breaks the weight and body fat curves from Nov 21 to Dec 13 and connects Dec 13 to Dec 15', async () => {
+    const body = {
+      ...healthData.body,
+      weight: [{ d: '2026-11-21', kg: 73 }, { d: '2026-12-13', kg: 72.5 }, ...healthData.body.weight],
+      bodyFat: [{ d: '2026-11-21', pct: 19 }, { d: '2026-12-13', pct: 18.9 }, ...healthData.body.bodyFat],
+    }
+    await render(<Health S={S} health={{ ...ready, data: { ...healthData, body } }} />)
+    for (const label of ['Weight', 'Body fat percentage']) {
+      const path = chart(label).querySelector('path').getAttribute('d')
+      expect(path.match(/[ML]/g), label).toEqual(['M', 'M', 'L'])
+    }
+  })
+
+  it('shows a neutral upper banner when only weight and body fat are out of date', async () => {
+    const freshness = {
+      ...healthData.freshness,
+      bodyFat: healthData.freshness.weight,
+      hrv: { lastReceivedAt: generatedAt, lastDataDay: '2026-12-17' },
+    }
+    await render(<Health S={S} health={{ ...ready, data: { ...healthData, freshness } }} />)
+    const banner = host.querySelector('.health-stale-banner')
+    expect(banner?.querySelector('strong').textContent).toBe('Out of date: Weight and Body fat')
+    expect(banner.textContent).not.toMatch(/watch/i)
   })
 
   it('preserves only dated cached values offline and retries to a successful empty response', async () => {

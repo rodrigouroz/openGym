@@ -2,7 +2,6 @@ import Icon from './Icon.jsx'
 import { Button } from './ui.jsx'
 import { HealthChart } from './HealthChart.jsx'
 import { dateLocale, t } from '../lib/i18n.js'
-import { fmtNum } from '../lib/format.js'
 import { civilDay, convertJanusWeight, daysBetween, formatHealthWeight, healthPeriod, mergedBodyFat, mergedBodyweight, metricFreshness, recoverySummary } from '../lib/health-metrics.js'
 import { healthDate, healthDuration, healthNumber, healthSigned, healthTime } from '../lib/health-format.js'
 import '../health-home.css'
@@ -102,6 +101,8 @@ export function BodyCompositionCard({ S, health, onWeighIns }) {
   const delta = previous ? weight.w - previous.w : 0
   const weightText = value => formatHealthWeight(value, dateLocale())
   const showDelta = weightText(Math.abs(delta)) !== weightText(0)
+  const goalDelta = S.targetW && weight ? S.targetW - weight.w : 0
+  const remaining = weightText(Math.abs(goalDelta))
   const staleWeight = weight?.source === 'janus' && metricFreshness(data, 'weight', now).state === 'stale'
   const staleFat = fat?.source === 'janus' && metricFreshness(data, 'bodyFat', now).state === 'stale'
   const age = weight ? daysBetween(weight.d, to) : 0
@@ -138,7 +139,9 @@ export function BodyCompositionCard({ S, health, onWeighIns }) {
       {showTrend && <div className="health-composition-date">{t('7-day trend: {0}', `${healthSigned(convertJanusWeight(trendKg, S.unit), 2)} ${S.unit}`)}</div>}
       {!!S.targetW && weight && <div className="health-weight-goal small">
         <Icon name="target" />
-        <span>{t('Goal')} {fmtNum(S.targetW)} {S.unit} · {Math.abs(S.targetW - weight.w) < 0.05 ? t('reached!') : t(S.targetW > weight.w ? '{0} to gain' : '{0} to lose', fmtNum(Math.abs(S.targetW - weight.w)) + ' ' + S.unit)}</span>
+        <span>{t('Goal')} {weightText(S.targetW)} {S.unit} · {remaining === weightText(0)
+          ? t('reached!')
+          : t(goalDelta > 0 ? '{0} to gain' : '{0} to lose', `${remaining} ${S.unit}`)}</span>
       </div>}
       {points.length > 0 && <HealthChart points={points} from={from} to={to} compact decimals={2} maxGap={3}
         label={t('Body weight over the last 30 days')} />}

@@ -351,10 +351,10 @@ export function bwSheet(opts = {}) {
 }
 
 function WeighInRow({ b, unit, confirm = false }) {
-  const weight = b.source ? formatHealthWeight(b.w, dateLocale()) : fmtNum(b.w)
+  const weight = formatHealthWeight(b.w, dateLocale())
   const delEntry = () => update(s => { s.bodyweight = s.bodyweight.filter(x => x.d !== b.d) })
   const ask = () => confirmSheet({
-    title: t('Delete weigh-in?'), message: `${fmtDate(b.d, true)} · ${fmtNum(b.w)} ${unit}`,
+    title: t('Delete weigh-in?'), message: `${fmtDate(b.d, true)} · ${weight} ${unit}`,
     confirmText: t('Delete'), danger: true, onConfirm: delEntry,
   })
   return <div className="row between" style={{ padding: '9px 2px', borderBottom: '1px solid var(--sep)' }}>

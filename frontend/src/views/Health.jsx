@@ -52,8 +52,8 @@ function Composition({ S, data, period, freshness }) {
       {fatDelta !== null && <> · {t('{0} pp in this period', healthSigned(fatDelta, 1))}</>}
       {lastFat.source === 'janus' && <Stale metric={freshness.bodyFat} />}
     </div>}
-    {lastWeight && <HealthChart from={period.from} to={period.to} points={points} maxGap={40} decimals={2} label={t('Weight')} />}
-    {lastFat && <HealthChart from={period.from} to={period.to} points={fatPoints} maxGap={40} compact decimals={1} color="var(--teal)" label={t('Body fat percentage')} />}
+    {lastWeight && <HealthChart from={period.from} to={period.to} points={points} maxGap={3} decimals={2} label={t('Weight')} />}
+    {lastFat && <HealthChart from={period.from} to={period.to} points={fatPoints} maxGap={3} compact decimals={1} color="var(--teal)" label={t('Body fat percentage')} />}
     <div className="health-legend">
       {lastWeight && <Legend>{t('Weight ({0})', S.unit)}</Legend>}
       {lastFat && <Legend color="var(--teal)">{t('Body fat (%)')}</Legend>}
@@ -194,18 +194,19 @@ export default function Health({ S, health }) {
   const hasJanus = data && (data.body.latestWeight || data.body.latestBodyFat || data.body.weight.length || data.body.bodyFat.length
     || data.daily.some(day => day.sleep?.asleepMin != null || day.hrvMs != null || day.rhrBpm != null
       || day.steps != null || day.wellness || day.karate?.length))
-  const staleDaily = [
+  const staleMetrics = [
+    ['weight', t('Weight')], ['bodyFat', t('Body fat')],
     ['sleep', t('Sleep')], ['hrv', 'HRV'], ['rhr', t('Resting heart rate')], ['steps', t('Steps')],
-  ].filter(([key]) => freshness[key].state === 'stale')
+  ].filter(([key]) => freshness[key].state === 'stale').map(([, label]) => label)
 
   return <>
     <Segmented className="health-range" value={days} onChange={setDays}
       options={[14, 30, 90].map(value => ({ value, label: t('{0} d', value) }))} />
     <HealthStatus health={health} />
-    {health.status === 'ready' && staleDaily.length > 0 && <div className="health-stale-banner" role="status">
+    {health.status === 'ready' && staleMetrics.length > 0 && <div className="health-stale-banner" role="status">
       <Icon name="warning" /><div>
-        <strong>{t('Out of date: {0}', new Intl.ListFormat(dateLocale()).format(staleDaily.map(([, title]) => title)))}</strong>
-        <div>{t('Check that your watch synced with Google Health.')}</div>
+        <strong>{t('Out of date: {0}', new Intl.ListFormat(dateLocale()).format(staleMetrics))}</strong>
+        <div>{t('Check whether these readings are up to date in Google Health.')}</div>
       </div>
     </div>}
     {health.status === 'ready' && !hasJanus && <div className="card health-empty health-empty-summary">

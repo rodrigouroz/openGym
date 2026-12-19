@@ -2326,7 +2326,7 @@ export default {
   'Body fat percentage': 'Body fat percentage',
   'Body weight over the last 30 days': 'Body weight over the last 30 days',
   'Calculated through {0}': 'Calculated through {0}',
-  'Check that your watch synced with Google Health.': 'Check that your watch synced with Google Health.',
+  'Check whether these readings are up to date in Google Health.': 'Prüfe, ob diese Messwerte in Google Health aktuell sind.',
   'Deep': 'Deep',
   'Default RPE': 'Default RPE',
   'Energy: {0}': 'Energy: {0}',

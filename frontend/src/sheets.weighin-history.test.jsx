@@ -85,7 +85,7 @@ describe('weigh-ins sheet', () => {
     expect(useUI.getState().sheets).toHaveLength(2)
     const ask = mountTopSheet()
     expect(ask.querySelector('h3').textContent).toBe('Delete weigh-in?')
-    expect(ask.textContent).toContain('80 kg')
+    expect(ask.textContent).toContain('80.00 kg')
     act(() => { button(ask, 'Delete').click() })
     expect(useStore.getState().S.bodyweight.map(b => b.d)).toEqual(['2026-09-01', '2026-09-07', '2026-09-09', '2026-09-13'])
     expect(host.textContent).toContain('4 weigh-ins')
@@ -127,8 +127,10 @@ describe('weigh-ins sheet', () => {
 
   // The log sheet's recent three are the ones just typed: a typo there still goes in one tap.
   it('still deletes one of the log sheet\'s recent weigh-ins in one tap', () => {
+    install({ wdec: 1 })
     bwSheet()
     const log = mountTopSheet()
+    expect(log.textContent).toContain('79.00 kg')
     act(() => { log.querySelector('button[aria-label="Delete weigh-in"]').click() })
     expect(useUI.getState().sheets).toHaveLength(1)
     expect(useStore.getState().S.bodyweight).toHaveLength(4)
