@@ -188,3 +188,8 @@
   margin-inline-start: auto;
   border-radius: 99px;
 }
+.health-sync-meta > .health-warn {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+}

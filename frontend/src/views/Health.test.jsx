@@ -1,4 +1,6 @@
 // @vitest-environment happy-dom
+import { readFileSync } from 'node:fs'
+import { URL as FileURL } from 'node:url'
 import { StrictMode, act } from 'react'
 import { createRoot } from 'react-dom/client'
 import { HashRouter, Route, Routes, useLocation } from 'react-router-dom'
@@ -190,6 +192,59 @@ describe('Progreso → Salud', () => {
     const banner = host.querySelector('.health-stale-banner')
     expect(banner?.querySelector('strong').textContent).toBe('Out of date: Weight and Body fat')
     expect(banner.textContent).not.toMatch(/watch/i)
+  })
+
+  it.each([
+    ['the same stale date', '2026-12-15', '2026-12-15', ['Since 15 Dec']],
+    ['different stale dates', '2026-12-15', '2026-12-14', ['Since 15 Dec', 'Since 14 Dec']],
+    ['no stale dates', null, null, ['Out of date']],
+  ])('shows the expected composition badges with %s', async (_, weightDay, fatDay, badges) => {
+    const freshness = {
+      ...healthData.freshness,
+      weight: { ...healthData.freshness.weight, lastDataDay: weightDay },
+      bodyFat: { ...healthData.freshness.weight, lastDataDay: fatDay },
+    }
+    await render(<Health S={S} health={{ ...ready, data: { ...healthData, freshness } }} />)
+    expect([...section('Weight & body fat').querySelectorAll('.health-warn')].map(badge => badge.textContent)).toEqual(badges)
+  })
+
+  it.each(['manual', 'fresh'])('keeps the body fat badge when the latest weight is %s', async source => {
+    const freshness = {
+      ...healthData.freshness,
+      weight: source === 'fresh' ? { ...healthData.freshness.weight, lastReceivedAt: generatedAt } : healthData.freshness.weight,
+      bodyFat: healthData.freshness.weight,
+    }
+    const state = source === 'manual' ? { ...S, bodyweight: [{ d: today, w: 72.5 }] } : S
+    await render(<Health S={state} health={{ ...ready, data: { ...healthData, freshness } }} />)
+    const card = section('Weight & body fat')
+    expect(card.querySelector('.health-mhead .health-warn')).toBeNull()
+    expect(card.querySelector('.health-fat-date .health-warn')?.textContent).toBe('Since 15 Dec')
+  })
+
+  it('shows only one No data line for a sync row without a received timestamp', async () => {
+    await render(<Health S={S} health={ready} />)
+    const row = [...section('Janus synchronization').querySelectorAll('.health-sync-row')]
+      .find(row => row.textContent.startsWith('Resting heart rate'))
+    const meta = row.querySelector('.health-sync-meta')
+    expect(meta.textContent.trim()).toBe('No data')
+    expect(meta.querySelector('.health-source')).toBeNull()
+  })
+
+  it('centers the warning icon inline with the received date in stale sync rows', async () => {
+    const freshness = { ...healthData.freshness, bodyFat: healthData.freshness.weight }
+    await render(<Health S={S} health={{ ...ready, data: { ...healthData, freshness } }} />)
+    const style = document.createElement('style')
+    style.textContent = readFileSync(new FileURL('../health-home.css', import.meta.url), 'utf8')
+    host.append(style)
+
+    for (const label of ['Weight', 'Body fat']) {
+      const row = [...section('Janus synchronization').querySelectorAll('.health-sync-row')]
+        .find(row => row.textContent.startsWith(label))
+      const when = row.querySelector('.health-sync-meta svg')?.parentElement
+      expect(when?.textContent.trim()).toBe('Tue 15 Dec 9:00')
+      expect(getComputedStyle(when).display).toBe('inline-flex')
+      expect(getComputedStyle(when).alignItems).toBe('center')
+    }
   })
 
   it('preserves only dated cached values offline and retries to a successful empty response', async () => {

@@ -29,13 +29,15 @@ function Composition({ S, data, period, freshness }) {
   const fatPoints = periodPoints(fats, 'pct')
   const lastWeight = weights.at(-1)
   const lastFat = fats.at(-1)
+  const showWeightStale = lastWeight?.source === 'janus' && freshness.weight.state === 'stale'
+  const duplicateFatStale = showWeightStale && freshness.weight.lastDataDay === freshness.bodyFat.lastDataDay
   const delta = values => values.length > 1 ? values.at(-1).y - values[0].y : null
   const weightDelta = delta(points)
   const fatDelta = delta(fatPoints)
 
   return <section className="card health-mcard">
     <div className="health-mhead"><h2>{t('Weight & body fat')}</h2>
-      {lastWeight?.source === 'janus' && freshness.weight.state === 'stale'
+      {showWeightStale
         ? <Stale metric={freshness.weight} />
         : points.length > 0 && <span className="health-fresh">{tn('{0} weigh-in', '{0} weigh-ins', points.length)}</span>}
     </div>
@@ -50,7 +52,7 @@ function Composition({ S, data, period, freshness }) {
     {lastFat && <div className="health-cmp health-fat-date">
       {t('Last body fat reading')} · {healthDate(lastFat.d, true)}{lastFat.source === 'manual' && <> · {t('Manual')}</>}
       {fatDelta !== null && <> · {t('{0} pp in this period', healthSigned(fatDelta, 1))}</>}
-      {lastFat.source === 'janus' && <Stale metric={freshness.bodyFat} />}
+      {lastFat.source === 'janus' && !duplicateFatStale && <Stale metric={freshness.bodyFat} />}
     </div>}
     {lastWeight && <HealthChart from={period.from} to={period.to} points={points} maxGap={3} decimals={2} label={t('Weight')} />}
     {lastFat && <HealthChart from={period.from} to={period.to} points={fatPoints} maxGap={3} compact decimals={1} color="var(--teal)" label={t('Body fat percentage')} />}
@@ -168,12 +170,12 @@ function Synchronization({ health, freshness, today }) {
         <div>{label}<div className="health-source">{source}</div></div>
         <div className="health-sync-meta">
           <div className={state === 'stale' ? 'health-warn' : undefined}>
-            {state === 'stale' && <Icon name="warning" />} {when}
+            {state === 'stale' && <Icon name="warning" />}{when}
           </div>
-          <div className="health-source">
+          {lastReceivedAt && <div className="health-source">
             {lastDataDay && <>{key === 'features' ? t('Calculated through {0}', healthDate(lastDataDay)) : t('Last data: {0}', healthDate(lastDataDay))} · </>}
-            {state === 'stale' ? t('Out of date') : state === 'none' ? t('No data') : t('Up to date')}
-          </div>
+            {state === 'stale' ? t('Out of date') : t('Up to date')}
+          </div>}
         </div>
       </div>
     })}
