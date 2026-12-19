@@ -4,6 +4,7 @@
 import React, { act } from 'react'
 import { createRoot } from 'react-dom/client'
 import { afterEach, describe, expect, it, vi } from 'vitest'
+vi.mock('../lib/useHealthMetrics.js', () => ({ useHealthMetrics: () => ({ status: 'ready', data: null }) }))
 import Stats from './Stats.jsx'
 
 const mocks = vi.hoisted(() => ({ charts: [], S: null }))

@@ -18,6 +18,7 @@ import { DESKTOP_QUERY, getScrollHost, getScrollPosition, isPageLocked, setScrol
 import { installChipDrag } from './lib/hchips.js'
 import { syncPushSubscription } from './lib/push.js'
 import { MOBILE } from './lib/mobile.js'
+import { HEALTH_CACHE_KEY, resetHealthMetrics } from './lib/health-metrics.js'
 import { exitWorkoutEdit, startFlow } from './sheets.jsx'
 import Icon from './components/Icon.jsx'
 import TabBar from './components/TabBar.jsx'
@@ -86,6 +87,25 @@ function Shell() {
   const loc = useLocation()
   const navType = useNavigationType()
   const { S, user, ready } = useStore()
+  useLayoutEffect(() => {
+    // Clear the single health cache on a profile or server change before the new view loads.
+    const unsubscribe = useStore.subscribe((next, previous) => {
+      if (next.user?.id !== previous.user?.id ||
+          (previous.ready && next.sync?.server !== previous.sync?.server)) resetHealthMetrics()
+    })
+    const onStorage = event => {
+      if (event.key === HEALTH_CACHE_KEY && event.newValue === null) resetHealthMetrics({ denied: true })
+      if (event.key !== 'gym_user') return
+      let id
+      try { id = JSON.parse(event.newValue)?.id } catch { /* No usable sign-in. */ }
+      if (id !== useStore.getState().user?.id) resetHealthMetrics({ denied: true })
+    }
+    window.addEventListener('storage', onStorage)
+    return () => {
+      unsubscribe()
+      window.removeEventListener('storage', onStorage)
+    }
+  }, [])
   // iOS: whether timer sounds get past the ring/silent switch (Settings → Sounds). Page-level,
   // so it is applied here on load and on change rather than at each beep.
   useEffect(() => { setPlayOnSilent(!!S.soundOnSilent) }, [S.soundOnSilent])
@@ -242,7 +262,7 @@ function Shell() {
                   <Route path="/plan" element={<Plan />} />
                   <Route path="/plan/r/:id" element={<RoutineEdit />} />
                   <Route path="/workout" element={<Workout />} />
-                  <Route path="/stats" element={<Stats />} />
+                  <Route path="/stats" element={<Stats search={loc.search} />} />
                   <Route path="/history" element={<History />} />
                   <Route path="/library" element={<LibraryRoute />} />
                   <Route path="/muscles" element={<Muscles />} />

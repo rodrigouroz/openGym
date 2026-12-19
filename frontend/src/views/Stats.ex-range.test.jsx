@@ -5,6 +5,7 @@
 import React, { act } from 'react'
 import { createRoot } from 'react-dom/client'
 import { afterEach, describe, expect, it, vi } from 'vitest'
+vi.mock('../lib/useHealthMetrics.js', () => ({ useHealthMetrics: () => ({ status: 'ready', data: null }) }))
 import Stats from './Stats.jsx'
 
 const mocks = vi.hoisted(() => ({ charts: [], S: null }))
@@ -12,9 +13,12 @@ vi.mock('../store/useStore.js', () => ({ useStore: selector => selector({ S: moc
 vi.mock('react-router-dom', () => ({ useNavigate: () => () => {} }))
 vi.mock('../sheets.jsx', () => ({
   bwSheet: () => {}, goalSheet: () => {}, calendarSheet: () => {}, workoutDetailSheet: () => {}, exerciseHistorySheet: () => {},
-  WorkoutRow: () => null, bwDeltaColor: () => 'inherit',
+  WorkoutRow: () => null, bwDeltaColor: () => 'inherit', weighInsSheet: () => {},
 }))
-vi.mock('../components/LineChart.jsx', () => ({ default: props => { mocks.charts.push(props); return null } }))
+vi.mock('../components/LineChart.jsx', async importOriginal => {
+  const { default: LineChart } = await importOriginal()
+  return { default: props => { mocks.charts.push(props); return <LineChart {...props} /> } }
+})
 vi.mock('../components/Heatmap.jsx', () => ({ default: () => null }))
 vi.mock('../components/BodyMap.jsx', () => ({ default: () => null, BodyMapLegend: () => null }))
 
@@ -30,10 +34,10 @@ const session = (ago, w) => {
   }
 }
 let root, host
-afterEach(() => { act(() => root.unmount()); host.remove(); mocks.charts = [] })
+afterEach(() => { act(() => root.unmount()); host.remove(); mocks.charts = []; vi.useRealTimers() })
 
-function mount(workouts) {
-  mocks.S = { body: 'male', effort: 'none', unit: 'kg', targetW: null, bodyweight: [], routines: [], exWeights: {}, workouts }
+function mount(workouts, bodyweight = []) {
+  mocks.S = { body: 'male', effort: 'none', unit: 'kg', targetW: null, bodyweight, routines: [], exWeights: {}, workouts }
   host = document.createElement('div')
   document.body.appendChild(host)
   root = createRoot(host)
@@ -88,5 +92,27 @@ describe('Stats: exercise progress date range', () => {
     const bwCard = [...host.querySelectorAll('.card')].find(c => c.querySelector('h2')?.textContent === 'Body weight')
     press(exCard(), '1M')
     expect([...bwCard.querySelectorAll('.seg button.on')].map(b => b.textContent)).toEqual(['3M'])
+  })
+
+  it('keeps manual weigh-ins older than Janus’s window in the 1Y chart', () => {
+    mount([], [{ d: session(250, 0).d, w: 75 }, { d: session(5, 0).d, w: 72 }])
+    const bwCard = [...host.querySelectorAll('.card')].find(c => c.querySelector('h2')?.textContent === 'Body weight')
+    expect(mocks.charts.at(-1).points.map(p => p.y)).toEqual([72])
+    press(bwCard, '1Y')
+    expect(mocks.charts.at(-1).points.map(p => p.y)).toEqual([75, 72])
+    expect(new Date(mocks.charts.at(-1).points[0].t).getHours()).toBe(12)
+  })
+
+  it('shows both isolated body weight dots without bridging October 19 and December 15', () => {
+    vi.useFakeTimers({ toFake: ['Date'] })
+    vi.setSystemTime(new Date(2026, 11, 16, 12))
+    mount([], [{ d: '2026-10-19', w: 74 }, { d: '2026-12-15', w: 72 }])
+    const bwCard = [...host.querySelectorAll('.card')].find(c => c.querySelector('h2')?.textContent === 'Body weight')
+    const chart = bwCard.querySelector('.chart svg')
+
+    expect(chart.querySelectorAll('polyline, polygon')).toHaveLength(0)
+    const dots = [...chart.querySelectorAll('circle')]
+    expect(dots).toHaveLength(2)
+    expect(new Set(dots.map(dot => dot.getAttribute('cx'))).size).toBe(2)
   })
 })

@@ -757,6 +757,51 @@ body.chips-dragging *{cursor:inherit}
 .lrow:has(.seg-inline){flex-wrap:wrap}
 .lrow:has(.seg-inline) .lrow-m{min-width:min(150px,100%)}
 .seg-range{margin-bottom:10px}
+.stats-views,.health-range{margin-bottom:14px}
+.health-panel .seg{background:color-mix(in srgb,var(--surface-3) 60%,var(--bg))}
+.health-panel .seg-sel{background:var(--surface-3)}
+:root[data-theme="light"] .health-panel .seg-sel{background:#fff}
+.stats-views button,.health-range button{min-height:40px;padding:6px 4px;white-space:nowrap}
+.stats-views button::before,.health-range button::before{inset:-2px 0}
+.stats-views button span{min-width:0;overflow:hidden;text-overflow:ellipsis}
+.health-range{margin-bottom:10px}
+
+.card.health-panel,.card.health-mcard,.card.health-empty-summary{padding:14px}
+.health-panel> :last-child{margin-bottom:0}
+.health-mcard h2{margin:0;font-size:17px;font-weight:600;letter-spacing:-.02em;color:var(--label)}
+.health-mhead{display:flex;justify-content:space-between;align-items:baseline;gap:4px 8px;flex-wrap:wrap}
+.health-mval{display:flex;align-items:baseline;gap:4px 8px;margin-top:6px;flex-wrap:wrap}
+.health-value{font-size:26px;font-weight:600;line-height:1.1;letter-spacing:-.026em}
+.health-value small{font-size:15px;font-weight:400;color:var(--label-2)}
+.health-cmp,.health-fresh{color:var(--label-2);font-size:13px}
+.health-fat-date{margin-top:2px}
+.health-fat-date .health-fresh{margin-inline-start:7px}
+.health-fresh{display:inline-flex;align-items:center;gap:5px}
+.health-warn{color:var(--orange);font-weight:500}
+.health-fresh .icn,.health-sync-meta .icn{font-size:14px}
+.health-stale-banner{display:flex;align-items:flex-start;gap:10px;border-radius:12px;padding:11px 12px;
+  font-size:14px;line-height:1.35;margin-bottom:12px;background:color-mix(in srgb,var(--orange) 14%,var(--surface))}
+.health-stale-banner>.icn{color:var(--orange);font-size:18px}
+.health-empty{padding:18px 6px;text-align:center;color:var(--label-2);font-size:13px;line-height:1.4}
+.health-empty-summary{font-size:15px}
+.health-empty-summary>.icn{font-size:20px;margin-bottom:8px}
+.health-chart{margin-top:8px}
+.health-chart svg{display:block;width:100%;height:auto;overflow:visible;direction:ltr}
+.health-chart text{fill:var(--label-2);font-size:11px}
+.health-stages{display:flex;height:10px;border-radius:5px;overflow:hidden;margin-top:12px;gap:2px}
+.health-stages span{flex-basis:0}
+.health-legend{display:flex;gap:4px 14px;flex-wrap:wrap;margin-top:6px;color:var(--label-2);font-size:12px}
+.health-legend i{display:inline-block;width:14px;height:3px;border-radius:2px;vertical-align:middle;margin-inline-end:5px}
+.health-legend i.health-dash{border-top:2px dashed var(--label-2);height:0}
+.health-dot{display:inline-block;width:7px;height:7px;border-radius:50%;background:var(--label-3);flex:none}
+.health-dot[data-state="fresh"]{background:var(--acc)}
+.health-dot[data-state="stale"]{background:var(--orange)}
+.health-sync-row{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1fr);gap:2px 10px;align-items:center}
+.health-sync-row,.health-event{padding:9px 0;border-bottom:var(--hair) solid var(--sep);font-size:14px}
+.health-sync-row:has(+p),.health-event:last-child{border-bottom:0;padding-bottom:2px}
+.health-sync-meta{text-align:end;color:var(--label-2);font-size:13px}
+.health-source{font-size:12px;color:var(--label-2)}
+.health-sync p{margin-top:8px}
 /* Every segment as wide as the widest label (QA 10-05: with flex:1 1 0 the track was sized by the
    labels' sum but split evenly, so "Compact" / "Versteckt" got less than its own width and
    touched the segment's edge). A grid of equal 1fr columns sizes each to the widest one, so the
