@@ -6,6 +6,7 @@
 // on the weigh-in sheet, does not exist with the weigh-in switched off. Home carries that door.
 import React, { act } from 'react'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
+vi.mock('../lib/useHealthMetrics.js', () => ({ useHealthMetrics: () => ({ status: 'ready', data: null }) }))
 import { createRoot } from 'react-dom/client'
 import { useStore } from '../store/useStore.js'
 import { startFlow } from '../sheets.jsx'

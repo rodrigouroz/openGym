@@ -1,8 +1,8 @@
-import { useEffect, useMemo, useState } from 'react'
+import { useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react'
 import { useNavigate } from 'react-router-dom'
 import { useStore } from '../store/useStore.js'
 import { EXIDX, matchExercise, betterWeight, isAssisted } from '../lib/exercises.js'
-import { lastBW, streakWeeks, setLabel, modeOf, effortOf, entriesForExercise, metricEntriesForExercise, metricModeForEntry, bestWeightForEntry, completedRepsOf, workoutDay, workoutAt } from '../lib/history.js'
+import { streakWeeks, setLabel, modeOf, effortOf, entriesForExercise, metricEntriesForExercise, metricModeForEntry, bestWeightForEntry, completedRepsOf, workoutDay, workoutAt } from '../lib/history.js'
 import { fmtNum, fmtDate, fmtVol, todayISO, DAYN, exerciseNameText } from '../lib/format.js'
 import { speedUnitOf, speedLabel, toSpeed } from '../lib/speed.js'
 import { t, exerciseNameFor, exerciseNameClass, getLang, dateLocale } from '../lib/i18n.js'
@@ -28,6 +28,9 @@ import { anchorsByWorkout, resolveSetRir } from '../lib/recovery.js'
 import { Button, Segmented, SelectRow } from '../components/ui.jsx'
 import { tappable } from '../lib/use-sheet-keyboard.js'
 import { hasCompletedWork, isWarmupRow } from '../lib/workout-model.js'
+import { civilDay, mergedBodyweight, shiftDay } from '../lib/health-metrics.js'
+import { useHealthMetrics } from '../lib/useHealthMetrics.js'
+import Health from './Health.jsx'
 
 // Set 1 to 5 on the per-set chart — system colours, so each line keeps its hue in dark mode.
 const SET_COLORS = ['var(--blue)', 'var(--green)', 'var(--orange)', 'var(--purple)', 'var(--pink)']
@@ -205,8 +208,7 @@ function MuscleVolume({ S, now, win, setWin, hard, setHard }) {
   </div>
 }
 
-function MuscleBalance({ S }) {
-  const [view, setView] = useState('balance')
+function MuscleBalance({ S, view, selector }) {
   const [sel, setSel] = useState(null)
   const [volumeRange, setVolumeRange] = useState(30)
   const [hard, setHard] = useState(false)
@@ -230,8 +232,7 @@ function MuscleBalance({ S }) {
   const detrained = strengthOrder.filter(slug => strength[slug] < 1)
 
   return <div className="card">
-    <Segmented className="seg-range" value={view} onChange={setView}
-      options={[{ value: 'balance', label: t('Muscles') }, { value: 'fatigue', label: t('Fatigue') }, { value: 'strength', label: t('Strength') }]} />
+    {selector}
     {view === 'balance' ? <MuscleVolume S={S} now={now} win={volumeRange} setWin={setVolumeRange} hard={hard} setHard={setHard} /> : view === 'fatigue' ? <>
       <h2>{t('Fatigue')}</h2>
       <BodyMap className="tappable hm-fatigue" load={fatigue} thresholds={FATIGUE_LEVELS} body={S.body} selected={sel} onMuscle={toggleSel} />
@@ -387,18 +388,54 @@ export function WeeklyPlanVolume({ S }) {
   </div>
 }
 
-export default function Stats() {
+export default function Stats({ search } = {}) {
   const nav = useNavigate()
   const S = useStore(s => s.S)
+  const health = useHealthMetrics()
+  const [localView, setLocalView] = useState('balance')
+  const options = [
+    { value: 'balance', label: t('Muscles') },
+    { value: 'fatigue', label: t('Fatigue') },
+    { value: 'strength', label: t('Strength') },
+    { value: 'health', label: t('Health') },
+  ]
+  const params = new URLSearchParams(search)
+  const requested = search === undefined ? localView : params.get('tab')
+  const view = options.find(option => option.value === requested)?.value || 'balance'
+  const previousView = useRef(view)
+  useLayoutEffect(() => {
+    if (previousView.current !== view) window.scrollTo(0, 0)
+    previousView.current = view
+  }, [view])
+  const selector = <Segmented className="stats-views" value={view} options={options} onChange={next => {
+    if (next === view) return
+    if (search === undefined) setLocalView(next)
+    params.set('tab', next)
+    nav('/stats?' + params)
+  }} />
+
+  return <>
+    <div className="hdr"><div><h1>{t('Stats')}</h1><div className="sub">{t('Progress & history')}</div></div>
+      <button className="iconbtn" onClick={() => nav('/history')} aria-label={t('History')}><Icon name="history" /></button></div>
+
+    {view === 'health'
+      ? <div className="card health-panel">{selector}<Health S={S} health={health} /></div>
+      : <TrainingStats S={S} health={health} view={view} selector={selector} search={search} />}
+  </>
+}
+
+function TrainingStats({ S, health, view, selector, search }) {
+  const nav = useNavigate()
   const [range, setRange] = useState(90)
+  const focus = new URLSearchParams(search ?? window.location.hash.split('?')[1]).get('focus')
   // Plan's "Weekly muscle volume" row lands here (/stats?focus=weekly-volume). The router is a
   // HashRouter, so the query sits in the hash; the scroll waits a frame for the page's own
   // scroll-to-top on navigation to have happened first.
   useEffect(() => {
-    if (!/[?&]focus=weekly-volume\b/.test(window.location.hash || '')) return
+    if (focus !== 'weekly-volume') return
     const frame = window.requestAnimationFrame(() => document.getElementById('weekly-volume')?.scrollIntoView?.({ block: 'start', behavior: 'smooth' }))
     return () => window.cancelAnimationFrame(frame)
-  }, [])
+  }, [focus])
   const [exId, setExId] = useState(null)
   const [exMetric, setExMetric] = useState('top')
   // Exercise progress over a date range (issue #511), All by default. Only the chart follows it:
@@ -410,9 +447,13 @@ export default function Stats() {
   const kind = displayScale(S)
   const hd = scaleName(kind)
 
-  const bwPts = S.bodyweight.filter(b => range === 0 || (b.t || new Date(b.d).getTime()) > now - range * 86400000)
-    .map(b => ({ t: b.t || new Date(b.d).getTime(), y: b.w, d: b.d }))
-  const bw30 = S.bodyweight.filter(b => (b.t || new Date(b.d).getTime()) > now - 30 * 86400000)
+  const weights = mergedBodyweight(S, health.data)
+  const to = health.data ? civilDay(now, health.data.timezone) : todayISO()
+  const chartFrom = range ? shiftDay(to, 1 - range) : null
+  const monthFrom = shiftDay(to, -29)
+  const bwPts = weights.filter(b => range === 0 || (b.d >= chartFrom && b.d <= to))
+    .map(b => ({ t: b.t ?? new Date(b.d + 'T12:00:00').getTime(), y: b.w, d: b.d }))
+  const bw30 = weights.filter(b => b.d >= monthFrom && b.d <= to)
   const bwDelta30 = bw30.length > 1 ? bw30[bw30.length - 1].w - bw30[0].w : null
   const workouts = S.workouts
   const monthW = workouts.filter(w => workoutDay(w)?.slice(0, 7) === todayISO().slice(0, 7)).length
@@ -616,14 +657,11 @@ export default function Stats() {
   if (showMax) exOpts.push({ value: 'max', label: t('Max reps') })
 
   return <>
-    <div className="hdr"><div><h1>{t('Stats')}</h1><div className="sub">{t('Progress & history')}</div></div>
-      <button className="iconbtn" onClick={() => nav('/history')} aria-label={t('History')}><Icon name="history" /></button></div>
-
     <div className="tiles">
       <div className="tile"><div className="l"><Icon name="dumbbell" />{t('Workouts')}</div><div className="v">{workouts.length}</div></div>
       <div className="tile"><div className="l"><Icon name="calendar" />{t('This month')}</div><div className="v">{monthW}</div></div>
       <div className="tile"><div className="l"><Icon name="flame" />{t('Week streak')}</div><div className="v">{streakWeeks(S)}</div></div>
-      <div className="tile"><div className="l"><Icon name="scale" />{t('Weight 30d')}</div><div className="v" style={{ fontSize: 22, color: bwDelta30 === null ? 'inherit' : bwDeltaColor(bwDelta30, (lastBW(S) || {}).w || 0) }}>{bwDelta30 === null ? '–' : (bwDelta30 > 0 ? '+' : '') + fmtNum(bwDelta30) + ' ' + S.unit}</div></div>
+      <div className="tile"><div className="l"><Icon name="scale" />{t('Weight 30d')}</div><div className="v" style={{ fontSize: 22, color: bwDelta30 === null ? 'inherit' : bwDeltaColor(bwDelta30, bw30.at(-1).w) }}>{bwDelta30 === null ? '–' : (bwDelta30 > 0 ? '+' : '') + fmtNum(bwDelta30) + ' ' + S.unit}</div></div>
 
     </div>
 
@@ -637,7 +675,7 @@ export default function Stats() {
       />
     </div>
 
-    <MuscleBalance S={S} />
+    <MuscleBalance S={S} view={view} selector={selector} />
     {S.routines.length > 0 && <WeeklyPlanVolume S={S} />}
     {workouts.length > 0 && <div className="card row between" style={{ alignItems: 'center', gap: 12 }}>
       <div style={{ minWidth: 0 }}><h2 style={{ margin: 0 }}>{t('Structural balance')}</h2>
@@ -671,7 +709,7 @@ export default function Stats() {
           options={rangeOptions()} />
         <div className="chart"><LineChart points={bwPts} h={160} unit={S.unit} goal={S.targetW} /></div>
         {/* every weigh-in, week by week with its average (Discord 'Weight') */}
-        {S.bodyweight.length > 0 && <div className="row" style={{ justifyContent: 'flex-end', marginTop: 4 }}>
+        {weights.length > 0 && <div className="row" style={{ justifyContent: 'flex-end', marginTop: 4 }}>
           <Button size="sm" variant="ghost" trailingIcon="chevronRight" onClick={weighInsSheet}>{t('All weigh-ins')}</Button>
         </div>}
       </div>

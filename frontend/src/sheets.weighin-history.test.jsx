@@ -1,11 +1,14 @@
 // @vitest-environment happy-dom
 // Discord 'Weight': "click on the body weight log to see the weight history and weekly average".
 import React, { act } from 'react'
-import { afterEach, beforeEach, describe, expect, it } from 'vitest'
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import { createRoot } from 'react-dom/client'
 import { DEF, useStore } from './store/useStore.js'
 import { useUI } from './store/useUI.js'
 import { bwSheet, weighInsSheet } from './sheets.jsx'
+import { useHealthMetrics } from './lib/useHealthMetrics.js'
+
+vi.mock('./lib/useHealthMetrics.js', () => ({ useHealthMetrics: vi.fn() }))
 
 const clone = v => JSON.parse(JSON.stringify(v))
 const mounted = []
@@ -36,6 +39,7 @@ beforeEach(() => {
   useUI.setState({ sheets: [] })
   document.body.innerHTML = ''
   install()
+  useHealthMetrics.mockReturnValue({ data: null })
 })
 afterEach(() => { act(() => { mounted.splice(0).forEach(root => root.unmount()) }) })
 
@@ -48,9 +52,9 @@ describe('weigh-ins sheet', () => {
     expect(host.querySelector('.chart svg')).toBeTruthy()
     const weeks = [...host.querySelectorAll('[data-week]')]
     expect(weeks.map(w => w.dataset.week)).toEqual(['2026-09-07', '2026-08-31'])
-    expect(weeks[0].textContent).toContain('Average 79.7 kg')
-    expect(weeks[0].textContent).toContain('0.8')             // down from 80.5 the week before
-    expect(weeks[1].textContent).toContain('Average 80.5 kg')
+    expect(weeks[0].textContent).toContain('Average 79.67 kg')
+    expect(weeks[0].textContent).toContain('0.83')            // down from 80.50 the week before
+    expect(weeks[1].textContent).toContain('Average 80.50 kg')
     expect(weeks[0].querySelectorAll('button[aria-label="Delete weigh-in"]')).toHaveLength(3)
     expect(weeks[1].querySelectorAll('button[aria-label="Delete weigh-in"]')).toHaveLength(2)
   })
@@ -87,6 +91,30 @@ describe('weigh-ins sheet', () => {
     expect(useStore.getState().S.bodyweight).toHaveLength(5)
   })
 
+  it('averages Janus and manual weigh-ins together and reveals Janus when a manual override is removed', () => {
+    useHealthMetrics.mockReturnValue({ data: { body: { weight: [
+      { d: '2026-09-03', kg: 81.25 },
+      { d: '2026-09-04', kg: 79.75 },
+    ] } } })
+    weighInsSheet()
+    const host = mountTopSheet()
+    const week = host.querySelector('[data-week="2026-08-31"]')
+    const janusRow = [...week.querySelectorAll('.list > div')].find(row => row.textContent.includes('Janus (read-only)'))
+    expect(host.textContent).toContain('6 weigh-ins')
+    expect(week.textContent).toContain('Average 80.25 kg')
+    expect(janusRow.textContent).toContain('79.75 kg')
+    expect(janusRow.querySelector('button')).toBeNull()
+    expect(week.textContent).not.toContain('81.25 kg')
+    expect(week.querySelectorAll('button[aria-label="Delete weigh-in"]')).toHaveLength(2)
+    act(() => week.querySelector('button[aria-label="Delete weigh-in"]').click())
+    const ask = mountTopSheet()
+    act(() => button(ask, 'Delete').click())
+    expect(week.textContent).toContain('81.25 kg')
+    expect(week.textContent).toContain('Average 80.67 kg')
+    expect(host.textContent).toContain('6 weigh-ins')
+    expect(week.querySelectorAll('button[aria-label="Delete weigh-in"]')).toHaveLength(1)
+  })
+
   // The log sheet's recent three are the ones just typed: a typo there still goes in one tap.
   it('still deletes one of the log sheet\'s recent weigh-ins in one tap', () => {
     bwSheet()
@@ -96,12 +124,14 @@ describe('weigh-ins sheet', () => {
     expect(useStore.getState().S.bodyweight).toHaveLength(4)
   })
 
-  it('has an empty state', () => {
+  it('lets the user manually log weight from the empty state', () => {
     install({ bodyweight: [] })
     weighInsSheet()
     const host = mountTopSheet()
     expect(host.querySelector('.empty')).toBeTruthy()
     expect(host.querySelector('.chart')).toBeNull()
+    act(() => button(host, 'Log weight').click())
+    expect(mountTopSheet().querySelector('h3').textContent).toBe('Log body weight')
   })
 
   it('is reached from the log sheet once there are more weigh-ins than its recent three', () => {

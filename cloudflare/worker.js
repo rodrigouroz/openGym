@@ -95,11 +95,49 @@ export class Gym extends DurableObject {
   }
 }
 
+async function healthMetrics(request, env) {
+  const url = new URL(request.url);
+  const headers = { 'Cache-Control': 'no-store' };
+  if (request.method !== 'GET') {
+    return new Response('Method not allowed', { status: 405, headers: { ...headers, Allow: 'GET' } });
+  }
+  if (env.AI_OWNER_EMAIL) {
+    // Access does not verify assertions on the local development origin.
+    if (url.origin === 'http://localhost:8787') return new Response('Forbidden', { status: 403, headers });
+    let email;
+    try { email = decodeJwt(request.headers.get('Cf-Access-Jwt-Assertion')).email; } catch {}
+    if (email !== env.AI_OWNER_EMAIL) return new Response('Forbidden', { status: 403, headers });
+  }
+
+  const rawDays = url.searchParams.get('days')?.trim() ?? '';
+  const parsedDays = /^[+-]?\d+$/.test(rawDays) ? Number(rawDays) : NaN;
+  const days = Number.isSafeInteger(parsedDays) ? Math.max(1, Math.min(180, parsedDays)) : 90;
+  try {
+    const upstream = await env.JANUS?.fetch(new Request(
+      `https://janus.internal/internal/opengym/health-summary?days=${days}`,
+      { method: 'GET' }
+    ));
+    if (upstream?.status === 200) {
+      const summary = await upstream.json();
+      if (summary?.ok === true && summary.status === 'ok') {
+        return Response.json(summary, { headers });
+      }
+    }
+  } catch {}
+  return Response.json({ ok: false, status: 'unavailable', generatedAt: new Date().toISOString() }, { headers });
+}
+
 export default {
   async fetch(request, env) {
     const url = new URL(request.url);
     // No alternate hostname may reach the application, even through a future route.
     const denied = await checkAccess(request, env);
+    if (url.pathname === '/api/health-metrics') {
+      if (!denied) return healthMetrics(request, env);
+      const response = new Response(denied.body, denied);
+      response.headers.set('Cache-Control', 'no-store');
+      return response;
+    }
     if (denied) return denied;
     if (url.pathname.startsWith('/api/')) return env.GYM.getByName('installation').fetch(request);
     return env.ASSETS.fetch(request);
