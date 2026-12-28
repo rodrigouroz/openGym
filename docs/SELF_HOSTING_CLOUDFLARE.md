@@ -171,7 +171,9 @@ media, mocked AI jobs, durable alarms and restart persistence. No live AI or pus
 2. Create a **Self-hosted** Access application for the exact hostname, with no path restriction.
    Allow only the intended people via verified email identities. Use no Bypass or service-token
    policy for a browser-only private installation. Confirm that all paths and assets are protected.
-3. Copy `cloudflare/wrangler.jsonc` to `cloudflare/wrangler.production.jsonc` (gitignored).
+3. Copy `cloudflare/wrangler.jsonc` to `cloudflare/wrangler.production.jsonc` (gitignored) and
+   add `"build": { "command": "node \"$(git rev-parse --show-toplevel)/cloudflare/scripts/deploy-production.mjs\" --stage-only" }`
+   to the production copy so deploys stage and check `exercise-media/` without affecting local dev.
    Set `ORIGIN` to `https://gym.example.com`, `RP_ID` to `gym.example.com`, and add the
    Access application's audience tag as `ACCESS_AUD` and its team hostname as
    `ACCESS_TEAM_DOMAIN` (for example `my-team.cloudflareaccess.com`) inside `vars`.
@@ -181,11 +183,11 @@ media, mocked AI jobs, durable alarms and restart persistence. No live AI or pus
    origin and verifies the Access JWT signature, issuer, audience and expiry before serving
    the API **or** static assets. Missing Access configuration fails closed. Only the exact
    local HTTP origin above is exempt for development.
-5. Build and stage media as above, then from `cloudflare/` run:
+5. From `cloudflare/` run (builds the frontend, stages and verifies `exercise-media/`, then deploys):
 
    ```sh
-   npx wrangler deploy --config wrangler.production.jsonc --dry-run
-   npx wrangler deploy --config wrangler.production.jsonc
+   npm run deploy:prod -- --dry-run
+   npm run deploy:prod
    ```
 
 6. Check unauthenticated requests to `/`, `/api/health`, and an asset cannot reach the app;
