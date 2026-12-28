@@ -5,6 +5,7 @@
   "scripts": {
     "dev": "wrangler dev",
     "deploy": "wrangler deploy",
+    "deploy:prod": "node scripts/deploy-production.mjs",
     "check": "wrangler deploy --dry-run",
     "test": "wrangler deploy --dry-run --outdir build && node --test --test-concurrency=1 test/*.test.js"
   },

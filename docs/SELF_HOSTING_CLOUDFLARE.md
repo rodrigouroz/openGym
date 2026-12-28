@@ -181,11 +181,11 @@ media, mocked AI jobs, durable alarms and restart persistence. No live AI or pus
    origin and verifies the Access JWT signature, issuer, audience and expiry before serving
    the API **or** static assets. Missing Access configuration fails closed. Only the exact
    local HTTP origin above is exempt for development.
-5. Build and stage media as above, then from `cloudflare/` run:
+5. From `cloudflare/` run (builds the frontend, stages and verifies `exercise-media/`, then deploys):
 
    ```sh
-   npx wrangler deploy --config wrangler.production.jsonc --dry-run
-   npx wrangler deploy --config wrangler.production.jsonc
+   npm run deploy:prod -- --dry-run
+   npm run deploy:prod
    ```
 
 6. Check unauthenticated requests to `/`, `/api/health`, and an asset cannot reach the app;
