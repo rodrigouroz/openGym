@@ -53,34 +53,62 @@ function run(cmd, args, cwd) {
   return res.status ?? 1
 }
 
-function main() {
-  let status = run('npm', ['run', 'build', '--prefix', 'frontend'], ROOT)
+export function parseArgs(argv) {
+  let stageOnly = false
+  let dryRun = false
+  const unsupported = []
+  for (const arg of argv) {
+    if (arg === '--stage-only') stageOnly = true
+    else if (arg === '--dry-run') dryRun = true
+    else unsupported.push(arg)
+  }
+  if (unsupported.length > 0) {
+    return {
+      ok: false,
+      error: `Unsupported argument(s): ${unsupported.join(', ')}. Only --dry-run and --stage-only are allowed.`,
+    }
+  }
+  if (stageOnly && dryRun) {
+    return { ok: false, error: 'Cannot combine --stage-only with --dry-run.' }
+  }
+  return { ok: true, stageOnly, dryRun }
+}
+
+export function main(
+  argv = process.argv.slice(2),
+  { run: exec = run, verify = verifyStagedMedia, repoRoot = ROOT } = {},
+) {
+  const parsed = parseArgs(argv)
+  if (!parsed.ok) {
+    console.error(parsed.error)
+    return 1
+  }
+
+  let status = exec('npm', ['run', 'build', '--prefix', 'frontend'], repoRoot)
   if (status !== 0) {
     console.error('Frontend build failed; deploy was NOT run.')
-    process.exit(status)
+    return status
   }
 
-  status = run('node', ['scripts/catalogue/stage-media.mjs', 'frontend/dist'], ROOT)
+  status = exec('node', ['scripts/catalogue/stage-media.mjs', 'frontend/dist'], repoRoot)
   if (status !== 0) {
     console.error('Staging media failed; deploy was NOT run.')
-    process.exit(status)
+    return status
   }
 
-  const result = verifyStagedMedia(ROOT, path.join(ROOT, 'frontend/dist'))
+  const result = verify(repoRoot, path.join(repoRoot, 'frontend/dist'))
   if (!result.ok) {
     console.error(`Media verification failed; deploy was NOT run:\n- ${result.errors.join('\n- ')}`)
-    process.exit(1)
+    return 1
   }
   console.log(`media verified: ${result.counts.still} stills, ${result.counts.clip} clips, NOTICE.md`)
 
-  const extraArgs = process.argv.slice(2)
-  status = run(
-    'npx',
-    ['wrangler', 'deploy', '--config', 'wrangler.production.jsonc', ...extraArgs],
-    path.join(ROOT, 'cloudflare'),
-  )
-  process.exit(status)
+  if (parsed.stageOnly) return 0
+
+  const wranglerArgs = ['wrangler', 'deploy', '--config', 'wrangler.production.jsonc']
+  if (parsed.dryRun) wranglerArgs.push('--dry-run')
+  return exec('npx', wranglerArgs, path.join(repoRoot, 'cloudflare'))
 }
 
 const isMain = process.argv[1] && path.resolve(process.argv[1]) === fileURLToPath(import.meta.url)
-if (isMain) main()
+if (isMain) process.exit(main())

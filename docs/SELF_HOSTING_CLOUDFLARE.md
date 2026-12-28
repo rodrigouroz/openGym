@@ -172,6 +172,8 @@ media, mocked AI jobs, durable alarms and restart persistence. No live AI or pus
    Allow only the intended people via verified email identities. Use no Bypass or service-token
    policy for a browser-only private installation. Confirm that all paths and assets are protected.
 3. Copy `cloudflare/wrangler.jsonc` to `cloudflare/wrangler.production.jsonc` (gitignored).
+   The copy keeps the `build` hook that stages and checks `exercise-media/`; if you maintain an
+   older copy, add `"build": { "command": "node scripts/deploy-production.mjs --stage-only" }`.
    Set `ORIGIN` to `https://gym.example.com`, `RP_ID` to `gym.example.com`, and add the
    Access application's audience tag as `ACCESS_AUD` and its team hostname as
    `ACCESS_TEAM_DOMAIN` (for example `my-team.cloudflareaccess.com`) inside `vars`.
